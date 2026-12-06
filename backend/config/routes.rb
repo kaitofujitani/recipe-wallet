@@ -1,5 +1,6 @@
 Rails.application.routes.draw do
-  namespace :api do
+  # /api はいつも JSON で返す（Accept ヘッダーがなくても、jbuilder のテンプレートを使えるように）
+  namespace :api, defaults: { format: :json } do
     # ユーザー登録・ログイン（API 設計書 4.1）
     scope :auth do
       post "register" => "registrations#create"
@@ -10,6 +11,8 @@ Rails.application.routes.draw do
 
     # 食材（API 設計書 4.2）
     resources :ingredients, only: %i[index create update destroy]
+    # レシピ（API 設計書 4.3）
+    resources :recipes, only: %i[index show create update destroy]
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

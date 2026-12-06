@@ -127,6 +127,22 @@ RSpec.describe "食材（A-05〜A-08）", type: :request do
         expect(Ingredient.exists?(ingredient.id)).to be false
       end
 
+      it "レシピで使われていれば 409 で、使っているレシピを料理名の順に返す" do
+        ingredient = create(:ingredient, user:, name: "卵")
+        create(:recipe, user:, name: "プリン", ingredient_rows: [ { ingredient:, quantity: 2 } ])
+        create(:recipe, user:, name: "オムライス", ingredient_rows: [ { ingredient:, quantity: 3 } ])
+
+        delete "/api/ingredients/#{ingredient.id}", as: :json
+
+        expect(response).to have_http_status(:conflict)
+        expect(response.parsed_body).to match(
+          "code" => "CONFLICT",
+          "message" => "この食材はレシピで使われているため削除できません",
+          "recipes" => [ { "id" => Integer, "name" => "オムライス" }, { "id" => Integer, "name" => "プリン" } ]
+        )
+        expect(Ingredient.exists?(ingredient.id)).to be true
+      end
+
       it "ない ID なら 404" do
         delete "/api/ingredients/0", as: :json
 
