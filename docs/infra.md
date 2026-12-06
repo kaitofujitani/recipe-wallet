@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.2 |
+| 版 | 0.3 |
 | 作成日 | 2026-12-06 |
 | 更新日 | 2026-12-06 |
 | もとにした資料 | [要件定義書](requirements.md) 0.7、[API 設計書](api.md) 0.2 |
@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-12-06 | 最初の下書き |
 | 0.2 | 2026-12-06 | 構成のコードを Terraform に決めた。AWS のアカウントの状態を確かめ、リージョンをシドニーに変えた（東京が使えないため）。料金の目安をシドニーの料金表で確かめ、クレジットのことを加えた（10章） |
+| 0.3 | 2026-12-07 | サーバーを Ruby on Rails に変えたのに合わせて直した（イメージ・メモリ・秘密の値・ヘルスチェック・テーブルの作成） |
 
 ---
 
@@ -26,11 +27,11 @@
 | リージョン | シドニー（`ap-southeast-2`） | このアカウントは、所属する組織の決まり（SCP）で東京リージョンが使えないため（2026-12-06 に確かめた）。日本からは少し遠い（片道 0.1 秒ほど）が、画面のファイルは CloudFront が日本の近くでキャッシュするので、大きな差はない |
 | 環境 | 本番の1つだけ | 料金を抑えるため |
 | HTTPS | CloudFront。URL は CloudFront が用意する `https://xxxx.cloudfront.net` | 独自ドメインを買わなくても HTTPS にできる（要件定義書 Q-05 を決めた） |
-| 画面のファイル | Spring Boot が API と一緒に配る（EC2） | 要件定義書 8.3。公開するものが1つで済む |
+| 画面のファイル | Rails が API と一緒に配る（EC2） | 要件定義書 8.3。公開するものが1つで済む |
 | 外から入れる場所 | CloudFront だけ。EC2 と RDS には直接つなげない | 守る場所を1つにするため |
 | 開ける人 | 提出するまでは自分の IP からだけ。提出するときに、誰でも開けるようにする | 要件定義書 P-03 |
 | EC2 の操作 | SSM のセッションマネージャー。SSH のポートは開けない | 鍵の管理がいらず、開けるポートを減らせる |
-| 構成の管理 | Terraform のコード（`infra/`）で作り、手で画面から作らない。コードは前のアプリのものを写さず、一から書く | 同じ環境を作り直せる。変更の履歴が残る。前のアプリで使って慣れているので、アプリの新しい技術（Vue・Kotlin・MySQL）に時間を使える |
+| 構成の管理 | Terraform のコード（`infra/`）で作り、手で画面から作らない。コードは前のアプリのものを写さず、一から書く | 同じ環境を作り直せる。変更の履歴が残る。前のアプリで使って慣れているので、アプリの新しい技術（Vue・Rails・MySQL）に時間を使える |
 
 ---
 
@@ -45,7 +46,7 @@ flowchart LR
 
     subgraph VPC["VPC 10.0.0.0/16"]
       subgraph PUB["パブリックサブネット"]
-        EC2[EC2<br>Docker<br>Spring Boot]
+        EC2[EC2<br>Docker<br>Ruby on Rails]
       end
       subgraph PRI["プライベートサブネット（2つのAZ）"]
         RDS[(RDS<br>MySQL 8.4)]
@@ -116,7 +117,7 @@ README のスクリーンショットと GIF は、3.2 で動かした本番の�
 CloudFront の IP の一覧は、ほかの人の CloudFront とも同じものなので、セキュリティグループだけでは「自分の CloudFront から来た通信か」まではわからない。そこで次の2つを組み合わせる。
 
 1. CloudFront が EC2 に送るときに、秘密の値を入れたヘッダー（`X-Origin-Verify`）を付ける
-2. Spring Boot は、このヘッダーの値が合わないリクエストを `403` で断る。例外は、EC2 の中（`localhost`）からのヘルスチェックだけ
+2. Rails は、このヘッダーの値が合わないリクエストを `403` で断る。例外は、EC2 の中（`localhost`）からのヘルスチェックだけ
 
 ---
 
@@ -124,8 +125,8 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 
 | 項目 | 設定 | 理由 |
 |---|---|---|
-| インスタンスの種類 | `t4g.micro`（Arm、2 vCPU、メモリ 1GB） | いちばん安い種類のうち、Spring Boot を動かせるもの。Arm は同じ性能で安い |
-| メモリの工夫 | Java が使うメモリの上限を決める（`-XX:MaxRAMPercentage`）。スワップ（ディスクをメモリの代わりに使う）を 1GB 作る | 1GB のメモリで足りるようにする。足りなければ `t4g.small` に上げる |
+| インスタンスの種類 | `t4g.micro`（Arm、2 vCPU、メモリ 1GB） | いちばん安い種類。Rails は1つのプロセスで動かせば 1GB で足りる。Arm は同じ性能で安い |
+| メモリの工夫 | Puma（Rails の Web サーバー）は1つのプロセスで動かす。メモリを効率よく使う jemalloc を使う（Rails の Dockerfile の標準）。スワップ（ディスクをメモリの代わりに使う）を 1GB 作る | 1GB のメモリで足りるようにする。足りなければ `t4g.small` に上げる |
 | OS | Amazon Linux 2023 | AWS が保守していて、SSM のエージェントが最初から入っている |
 | ディスク | 10GB（gp3）、暗号化する | OS・Docker のイメージ・スワップが入る大きさ。古い Docker のイメージは自動で消す |
 | 動かし方 | 起動するときに ECR から最新のイメージを取り、Docker で動かす（systemd に登録する） | 起動するだけで最新の版になる |
@@ -133,8 +134,9 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 | メタデータ | IMDSv2 だけを使う | 古い方式（IMDSv1）を狙った攻撃を防ぐ |
 
 ### 5.1 アプリのイメージ
-- Dockerfile で、画面（Vite でビルドしたファイル）とサーバーを1つの jar にまとめる
-- Spring Boot は、`/api` 以外の URL には画面の `index.html` を返す（Vue Router の URL を直接開いたり、再読み込みしたりしても画面が出るようにするため）
+- `rails new` が作る本番用の Dockerfile をもとにする。画面（Vite でビルドしたファイル）を Rails の `public/` に入れて、1つのイメージにまとめる
+- Rails は、`/api` 以外の URL には画面の `index.html` を返す（Vue Router の URL を直接開いたり、再読み込みしたりしても画面が出るようにするため）
+- コンテナが起動するときに `bin/rails db:prepare` を実行し、まだ実行していないマイグレーションを流す
 - EC2 が Arm なので、イメージも Arm 向けに作る
 
 ---
@@ -171,11 +173,11 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 
 | URL | キャッシュ | オリジンに送るもの | 理由 |
 |---|---|---|---|
-| `/api/*` | しない | すべての Cookie・クエリ・ヘッダー（`Host` を除く） | ログインのセッション（Cookie `SESSION`）と CSRF のヘッダー（`X-XSRF-TOKEN`）を API に届けるため（[API 設計書](api.md) 2章） |
+| `/api/*` | しない | すべての Cookie・クエリ・ヘッダー（`Host` を除く） | ログインのセッション（Cookie `session_id`）と CSRF のヘッダー（`X-CSRF-Token`）を API に届けるため（[API 設計書](api.md) 2章） |
 | `/assets/*` | する（1年） | なし | Vite がファイル名に中身のハッシュを付けるので、中身が変わればファイル名も変わる。長くキャッシュしても古いものが出ない |
 | それ以外（`index.html` など） | しない | クエリ | 新しい版を公開したら、すぐに画面に反映されるようにする |
 
-- Cookie の `Secure` は本番だけ有効にする（[API 設計書](api.md) 2.1）。CloudFront と EC2 の間は HTTP なので、Spring Boot には「もとは HTTPS で来た」ことを `CloudFront-Forwarded-Proto` ヘッダーで伝え、正しく判断できるようにする
+- Cookie の `Secure` は本番だけ有効にする（[API 設計書](api.md) 2.1）。CloudFront と EC2 の間は HTTP なので、Rails は `config.assume_ssl = true` で「もとは HTTPS で来た」として扱い、`Secure` 付きの Cookie を出せるようにする（EC2 には CloudFront からしか届かないため、こう扱ってよい）
 
 ---
 
@@ -185,11 +187,12 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 |---|---|---|
 | RDS の管理者のパスワード | Secrets Manager（RDS が作って管理） | 人が、アプリ用のユーザーを作るときだけ |
 | アプリ用の DB のユーザーとパスワード | Parameter Store（`SecureString`） | EC2（アプリの起動時） |
+| Rails の `SECRET_KEY_BASE`（Cookie の署名に使う） | Parameter Store（`SecureString`） | EC2（アプリの起動時） |
 | CloudFront の秘密のヘッダーの値 | Parameter Store（`SecureString`） | EC2（アプリの起動時）と CloudFront の設定 |
 
 - Parameter Store の `SecureString` は料金がかからない。Secrets Manager は1つ月 約60円かかるので、RDS の管理者のパスワードだけにする
 - 秘密の値は、ソースコード・GitHub・Docker のイメージ・構成のコード（Terraform などの state を含む）に入れない（要件定義書 6.6）
-- アプリは、起動するときに秘密の値を読み、環境変数で Spring Boot に渡す
+- アプリは、起動するときに秘密の値を読み、環境変数で Rails に渡す
 
 ---
 
@@ -207,14 +210,14 @@ flowchart LR
 - GitHub Actions は、AWS のアクセスキーを使わずに、OIDC で一時的な権限を受け取る（長く使える鍵を GitHub に置かないため）。この権限は、決まった ECR のリポジトリへの push だけにする
 - EC2 が動いている間に新しい版にしたいときは、`start.sh` と同じように EC2 を再起動する
 - ECR には最新の5つのイメージだけを残し、古いものは自動で消す
-- データベースのテーブルの変更は、アプリの起動時に Flyway が行う（[データベース設計書](database.md) 7章）
+- データベースのテーブルの変更は、アプリの起動時に `bin/rails db:prepare` が行う（[データベース設計書](database.md) 7章）
 
 ### 9.2 ログと見張り
 
 | 項目 | 設定 |
 |---|---|
 | アプリのログ | Docker から CloudWatch Logs に送る。7日で消す |
-| ヘルスチェック | Spring Boot Actuator の `/api/health`（ほかの情報は出さない） |
+| ヘルスチェック | Rails に最初からある `/up` を、`/api/health` でも開けるようにする（ほかの情報は出さない） |
 | 料金の見張り | AWS Budgets で月の予算を 3,000円（約 20ドル）にし、1,500円を超えたときと 3,000円を超えたとき・超えそうなときにメールで知らせる。クレジットを差し引く前の金額で見張る（クレジットがなくなったあとにかかる額がわかるようにするため） |
 
 ---

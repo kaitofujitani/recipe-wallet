@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.8（下書き） |
+| 版 | 0.9（下書き） |
 | 作成日 | 2026-12-05 |
 | 更新日 | 2026-12-05 |
 | 状態 | 下書き。「14. 未決事項」が決まりしだい更新する |
@@ -19,6 +19,7 @@
 | 0.6 | 2026-12-05 | 「13. 関連資料」に API 設計書を加えた。要件の内容は変えていない |
 | 0.7 | 2026-12-05 | 「13. 関連資料」に画面設計書を加えた。要件の内容は変えていない |
 | 0.8 | 2026-12-06 | 未決事項の Q-05（HTTPS にする方法）を CloudFront に決めた（インフラ構成書）。「13. 関連資料」にインフラ構成書を加えた |
+| 0.9 | 2026-12-07 | バックエンドを Kotlin（Spring Boot）から Ruby on Rails に変えた（8.1・8.2・8.3）。周りの人から Java（JDK 25）の部分を変えるよう言われたため |
 
 ---
 
@@ -206,7 +207,7 @@ recipe-wallet で**作るもの・作らないもの・完成の条件**をま�
 | 部分 | 決まり |
 |---|---|
 | フロントエンド | Vite と TypeScript を使う。React は使わない |
-| バックエンド | Spring Boot を使う。言語は Java 以外 |
+| バックエンド | 言語は Java 以外（Java の土台である JDK も使わない） |
 | データベース | AWS RDS を使う。PostgreSQL は使わない |
 | 公開 | AWS EC2 を使う |
 | ソースコード | GitHub（最初は Private、提出前に Public にする） |
@@ -216,14 +217,14 @@ recipe-wallet で**作るもの・作らないもの・完成の条件**をま�
 | 部分 | 使うもの | 選んだ理由 | 比べた候補 |
 |---|---|---|---|
 | フロントエンド | Vue（Vite・TypeScript） | 日本語の情報と求人が多く、Vite・TypeScript との相性もよい。テンプレートやリアクティブの考え方が React と違い、新しく学ぶことが多い | Svelte（情報と求人が少なめ）、Angular（小さなアプリには重い） |
-| バックエンド | Kotlin（Spring Boot） | Spring Boot が公式に対応している Java 以外の言語。Java より短く書け、null の扱いの間違いにコンパイルの時点で気づける | Groovy（使う人が減っている） |
+| バックエンド | Ruby on Rails（Ruby 4.0・Rails 8.1） | 日本の Web 系の会社でよく使われている。前のアプリ（Java + Spring Boot）と考え方の違う作り方を経験できる。Spring Boot より使うメモリが少なく、小さい EC2 で動かしやすい | Kotlin + Spring Boot（Kotlin も JDK の上で動くため、Java の部分を変えるという指摘に合わない。前のアプリと同じ Spring になる） |
 | データベース | MySQL（AWS RDS） | 情報が最も多く、日本の Web サービスでもよく使われる。テスト用の Testcontainers にも対応している | MariaDB（情報が少なめ）、Aurora（料金が高い）、Oracle・SQL Server（ライセンスの料金がかかる） |
 
 ### 8.3 構成図
 
 ```mermaid
 flowchart LR
-  U[ユーザーのブラウザ<br>スマホ・パソコン] -- HTTPS --> E[AWS EC2<br>Spring Boot<br>画面のファイルも配る]
+  U[ユーザーのブラウザ<br>スマホ・パソコン] -- HTTPS --> E[AWS EC2<br>Ruby on Rails<br>画面のファイルも配る]
   E --> R[(AWS RDS<br>データベース)]
 ```
 
