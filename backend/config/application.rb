@@ -34,6 +34,9 @@ module RecipeWallet
     # in config/environments, which are processed later.
     #
     # config.time_zone = "Central Time (US & Canada)"
+    # 「今日」や「今月」を日本の時間で決める（作った日・買った日に未来の日付を入れられないようにするため）。
+    # データベースには、これまでどおり UTC で保存する
+    config.time_zone = "Tokyo"
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.
