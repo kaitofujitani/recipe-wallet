@@ -12,6 +12,11 @@ default: &default
   password: <%= ENV.fetch("DB_PASSWORD") { "recipewallet" } %>
   variables:
     time_zone: "+00:00"
+    # 読み出した結果の文字コードを、照合順序の付かない utf8mb4 に戻す。
+    # Rails は接続のときに SET NAMES utf8mb4 COLLATE utf8mb4_ja_0900_as_cs を送り、結果もこの照合順序の印付きで返ってくる。
+    # trilogy はこの照合順序を知らないため、そのままだと日本語が UTF-8 ではなくバイナリの文字列になる。
+    # 比べ方・並べ方は、テーブルと列の照合順序（日本語向け）で決まるので変わらない
+    character_set_results: utf8mb4
 
 development:
   <<: *default

@@ -7,6 +7,9 @@ Rails.application.routes.draw do
       post "logout" => "sessions#destroy"
       get "me" => "sessions#show"
     end
+
+    # 食材（API 設計書 4.2）
+    resources :ingredients, only: %i[index create update destroy]
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

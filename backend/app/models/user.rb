@@ -7,6 +7,8 @@ class User < ApplicationRecord
   # 入力のチェックは下で自分で書く（has_secure_password の標準のチェックは文言が英語のため）
   has_secure_password validations: false
   has_many :sessions, dependent: :destroy
+  # ユーザーを消したときは、データベースの ON DELETE CASCADE で食材も消える
+  has_many :ingredients
 
   # 前後の空白を取り、小文字にそろえる（Taro と taro を同じユーザー名として扱う）
   normalizes :username, with: ->(username) { username.strip.downcase }
