@@ -32,6 +32,20 @@ function toApiError(error: unknown): ApiError {
 }
 
 export function useApi() {
+  // await のあとでも Nuxt の機能（useState・navigateTo）を使えるよう、呼ばれたときの Nuxt を覚えておく
+  const nuxtApp = useNuxtApp()
+
+  // ログインが切れたら、ログイン画面に移って知らせる（画面設計書 4.2）。ログインの API 自体の 401 は画面で扱う
+  async function handleExpired(path: string) {
+    if (path.startsWith('/api/auth/')) return
+    await nuxtApp.runWithContext(async () => {
+      const { user } = useAuth()
+      user.value = null
+      const route = useRoute()
+      await navigateTo({ path: '/login', query: { expired: '1', redirect: route.fullPath } })
+    })
+  }
+
   async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {}
     if (method !== 'GET') {
@@ -42,7 +56,9 @@ export function useApi() {
       return await $fetch<T>(path, { method, body: body as Record<string, unknown> | undefined, headers })
     }
     catch (error) {
-      throw toApiError(error)
+      const apiError = toApiError(error)
+      if (apiError.status === 401) await handleExpired(path)
+      throw apiError
     }
   }
 

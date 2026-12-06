@@ -7,5 +7,10 @@ const { user } = useAuth()
   <section>
     <h1>ようこそ、{{ user?.username }} さん</h1>
     <p>レシピの画面は準備中です。</p>
+    <p>
+      <NuxtLink to="/ingredients">
+        食材を登録する
+      </NuxtLink>
+    </p>
   </section>
 </template>

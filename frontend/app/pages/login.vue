@@ -17,6 +17,13 @@ async function submit(credentials: Credentials) {
 <template>
   <section>
     <h1>ログイン</h1>
+    <p
+      v-if="route.query.expired"
+      class="expired"
+      role="status"
+    >
+      ログインの有効期限が切れました。もう一度ログインしてください
+    </p>
     <AuthForm
       mode="login"
       :submit="submit"
@@ -32,6 +39,13 @@ async function submit(credentials: Credentials) {
 <style scoped>
 h1 {
   font-size: 1.25rem;
+}
+
+.expired {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
 }
 
 .switch {

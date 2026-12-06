@@ -1,9 +1,26 @@
 <script setup lang="ts">
 // ログインしたあとの画面の枠（画面設計書 4.1）
 // 下のタブは、レシピ一覧などの画面ができてから足す
+const route = useRoute()
+const router = useRouter()
 const { logout } = useAuth()
 const menuOpen = ref(false)
 const logoutError = ref('')
+
+// 画面の名前と「戻る」は、各画面の definePageMeta({ title, back }) で決める
+const title = computed(() => (route.meta.title as string | undefined) ?? 'recipe-wallet')
+const showBack = computed(() => Boolean(route.meta.back))
+
+// 画面が変わったらメニューを閉じる
+watch(() => route.fullPath, () => {
+  menuOpen.value = false
+})
+
+// このアプリの中から来たときは前の画面に戻り、URL を直接開いたときは最初の画面に移る
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else navigateTo('/')
+}
 
 async function onLogout() {
   logoutError.value = ''
@@ -21,13 +38,22 @@ async function onLogout() {
 <template>
   <div class="default-layout">
     <header class="header">
+      <button
+        v-if="showBack"
+        type="button"
+        class="icon-button"
+        aria-label="戻る"
+        @click="goBack"
+      >
+        <span aria-hidden="true">←</span>
+      </button>
       <p class="title">
-        recipe-wallet
+        {{ title }}
       </p>
       <div class="menu">
         <button
           type="button"
-          class="menu-button"
+          class="icon-button"
           aria-label="メニュー"
           aria-controls="main-menu"
           :aria-expanded="menuOpen"
@@ -40,6 +66,11 @@ async function onLogout() {
           id="main-menu"
           class="menu-list"
         >
+          <li>
+            <NuxtLink to="/ingredients">
+              食材
+            </NuxtLink>
+          </li>
           <li>
             <button
               type="button"
@@ -61,6 +92,7 @@ async function onLogout() {
     <main class="content">
       <slot />
     </main>
+    <AppToast />
   </div>
 </template>
 
@@ -68,16 +100,18 @@ async function onLogout() {
 .header {
   position: sticky;
   top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 var(--space-2) 0 var(--space-4);
+  padding: 0 var(--space-2);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-surface);
 }
 
 .title {
+  flex: 1;
   margin: 0;
+  padding: 0 var(--space-2);
   font-weight: 700;
 }
 
@@ -85,7 +119,7 @@ async function onLogout() {
   position: relative;
 }
 
-.menu-button {
+.icon-button {
   width: var(--tap-size);
   height: var(--tap-size);
   border: none;
@@ -106,13 +140,18 @@ async function onLogout() {
   list-style: none;
 }
 
+.menu-list a,
 .menu-list button {
+  display: flex;
+  align-items: center;
   width: 100%;
   min-height: var(--tap-size);
   padding: 0 var(--space-4);
   border: none;
   background: none;
+  color: var(--color-text);
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 
