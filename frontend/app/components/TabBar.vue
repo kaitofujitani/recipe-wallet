@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // 画面の下のタブ（画面設計書 4.1）。広い画面では左に縦に並べる
-// 「記録」「食費」は、その画面ができたら足す
+// 「食費」は、その画面ができたら足す
 const TABS = [
   { to: '/recipes', label: 'レシピ', icon: '📖' },
   { to: '/search', label: '探す', icon: '🔍' },
+  { to: '/logs', label: '記録', icon: '📝' },
 ] as const
 
 const route = useRoute()

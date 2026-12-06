@@ -9,8 +9,8 @@ dist
 # Node dependencies
 node_modules
 
-# Logs
-logs
+# Logs（frontend 直下の logs/ だけ。画面の pages/logs/ は対象にしない）
+/logs
 *.log
 
 # Misc

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // S-03 レシピ詳細（画面設計書 S-03）
-// 「作った！」のボタンは、作った記録の画面（S-07b）ができたら足す
 import type { RecipeDetail } from '~/composables/useRecipes'
 
 definePageMeta({ title: 'レシピ', back: true })
@@ -198,6 +197,16 @@ async function confirmDelete() {
           v-text="recipe.instructions"
         />
       </template>
+
+      <!-- 画面の下に固定し、スクロールしても押せるようにする（画面設計書 S-03） -->
+      <div class="cooked-bar">
+        <NuxtLink
+          :to="`/logs/new?recipeId=${recipe.id}`"
+          class="cooked"
+        >
+          作った！
+        </NuxtLink>
+      </div>
     </template>
 
     <ConfirmDialog
@@ -210,6 +219,43 @@ async function confirmDelete() {
 </template>
 
 <style scoped>
+/* 下に固定した「作った！」に、最後の行が隠れないようにする */
+.recipe-detail {
+  padding-bottom: calc(var(--tap-size) + var(--space-8));
+}
+
+.cooked-bar {
+  position: fixed;
+  right: 0;
+  bottom: var(--bottom-offset);
+  left: 0;
+  z-index: 5;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.cooked {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 720px;
+  min-height: var(--tap-size);
+  margin: 0 auto;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+/* 広い画面: 左のタブの右側に置く */
+@media (min-width: 768px) {
+  .cooked-bar {
+    left: var(--side-nav-width);
+  }
+}
+
 .heading {
   display: flex;
   align-items: flex-start;
