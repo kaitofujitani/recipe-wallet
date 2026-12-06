@@ -10,7 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_080708) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_084417) do
+  create_table "ingredients", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "name", limit: 50, null: false
+    t.decimal "purchase_quantity", precision: 10, scale: 2, null: false
+    t.string "unit", limit: 10, null: false
+    t.integer "purchase_price", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["user_id", "name"], name: "index_ingredients_on_user_id_and_name", unique: true
+    t.check_constraint "`purchase_price` >= 0", name: "ingredients_purchase_price_non_negative"
+    t.check_constraint "`purchase_quantity` > 0", name: "ingredients_purchase_quantity_positive"
+  end
+
   create_table "sessions", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -30,5 +43,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_080708) do
     t.index ["username"], name: "index_users_on_username", unique: true
   end
 
+  add_foreign_key "ingredients", "users", on_delete: :cascade
   add_foreign_key "sessions", "users", on_delete: :cascade
 end
