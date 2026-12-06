@@ -14,6 +14,8 @@ Rails.application.routes.draw do
     # レシピ（API 設計書 4.3）。/recipes/by-ingredients が /recipes/:id（詳細）と取り違えられないよう、先に書く
     get "recipes/by-ingredients" => "recipe_searches#index"
     resources :recipes, only: %i[index show create update destroy]
+    # 作った記録（API 設計書 4.4）
+    resources :cooking_logs, path: "cooking-logs", only: %i[index show create update destroy]
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.

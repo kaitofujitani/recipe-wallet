@@ -10,6 +10,8 @@ class User < ApplicationRecord
   # ユーザーを消したときは、データベースの ON DELETE CASCADE で食材も消える
   has_many :ingredients
   has_many :recipes
+  has_many :cooking_logs
+  has_many :purchases
 
   # 前後の空白を取り、小文字にそろえる（Taro と taro を同じユーザー名として扱う）
   normalizes :username, with: ->(username) { username.strip.downcase }

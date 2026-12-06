@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_06_091523) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_06_120001) do
+  create_table "cooking_logs", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "recipe_id"
+    t.string "recipe_name", limit: 100, null: false
+    t.date "cooked_on", null: false
+    t.integer "cost", null: false
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["recipe_id"], name: "index_cooking_logs_on_recipe_id"
+    t.index ["user_id", "cooked_on"], name: "index_cooking_logs_on_user_id_and_cooked_on"
+    t.check_constraint "`cost` >= 0", name: "cooking_logs_cost_not_negative"
+  end
+
   create_table "ingredients", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "name", limit: 50, null: false
@@ -22,6 +36,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_091523) do
     t.index ["user_id", "name"], name: "index_ingredients_on_user_id_and_name", unique: true
     t.check_constraint "`purchase_price` >= 0", name: "ingredients_purchase_price_non_negative"
     t.check_constraint "`purchase_quantity` > 0", name: "ingredients_purchase_quantity_positive"
+  end
+
+  create_table "purchases", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "cooking_log_id"
+    t.date "purchased_on", null: false
+    t.string "store", limit: 50
+    t.string "item_name", limit: 100, null: false
+    t.integer "amount", null: false
+    t.text "memo"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["cooking_log_id"], name: "index_purchases_on_cooking_log_id"
+    t.index ["user_id", "purchased_on"], name: "index_purchases_on_user_id_and_purchased_on"
+    t.check_constraint "`amount` >= 0", name: "purchases_amount_not_negative"
   end
 
   create_table "recipe_ingredients", charset: "utf8mb4", collation: "utf8mb4_ja_0900_as_cs", force: :cascade do |t|
@@ -68,7 +97,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_06_091523) do
     t.index ["username"], name: "index_users_on_username", unique: true
   end
 
+  add_foreign_key "cooking_logs", "recipes", on_delete: :nullify
+  add_foreign_key "cooking_logs", "users", on_delete: :cascade
   add_foreign_key "ingredients", "users", on_delete: :cascade
+  add_foreign_key "purchases", "cooking_logs", on_delete: :nullify
+  add_foreign_key "purchases", "users", on_delete: :cascade
   add_foreign_key "recipe_ingredients", "ingredients"
   add_foreign_key "recipe_ingredients", "recipes", on_delete: :cascade
   add_foreign_key "recipes", "users", on_delete: :cascade
