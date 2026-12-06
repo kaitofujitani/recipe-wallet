@@ -1,0 +1,83 @@
+/* 色・余白・角の丸みは CSS 変数にまとめる（画面設計書 6章・6.1） */
+:root {
+  --color-bg: #fffaf5;
+  --color-surface: #ffffff;
+  --color-text: #292524;
+  --color-muted: #57534e;
+  --color-border: #d6d3d1;
+  --color-primary: #c2410c;
+  --color-primary-hover: #9a3412;
+  --color-on-primary: #ffffff;
+  --color-danger: #b91c1c;
+  --color-danger-bg: #fef2f2;
+
+  --radius: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --tap-size: 44px;
+
+  color-scheme: light dark;
+}
+
+/* ダークモード: 端末の設定に合わせて、変数だけを上書きする */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #1c1917;
+    --color-surface: #292524;
+    --color-text: #f5f5f4;
+    --color-muted: #d6d3d1;
+    --color-border: #57534e;
+    --color-primary: #fb923c;
+    --color-primary-hover: #fdba74;
+    --color-on-primary: #1c1917;
+    --color-danger: #fca5a5;
+    --color-danger-bg: #450a0a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  /* 16px 未満だと、スマホで入力欄を押したときに画面が拡大される */
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+a {
+  color: var(--color-primary);
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+/* 見た目には出さず、読み上げにだけ使う文字 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

@@ -40,5 +40,11 @@ module RecipeWallet
     # Middleware like session, flash, cookies can be added back manually.
     # Skip views, helpers and assets when generating a new resource.
     config.api_only = true
+
+    # ログインのセッションと CSRF 対策で Cookie を使う。API モードでは標準で入っていないので足す（API 設計書 2.1・2.3）
+    # Rails のセッション（暗号化した Cookie）には、CSRF のトークンだけを入れる。ログインの状態は sessions テーブルに持つ
+    config.middleware.use ActionDispatch::Cookies
+    config.middleware.use ActionDispatch::Session::CookieStore,
+                          key: "_recipe_wallet_session", same_site: :lax, secure: Rails.env.production?
   end
 end

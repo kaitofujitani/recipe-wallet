@@ -35,6 +35,10 @@ rescue ActiveRecord::PendingMigrationError => e
   abort e.to_s.strip
 end
 RSpec.configure do |config|
+  # create(:user) のように書けるようにする
+  config.include FactoryBot::Syntax::Methods
+  # travel・freeze_time で時間を進めて、ロックやセッションの期限を確かめる
+  config.include ActiveSupport::Testing::TimeHelpers
   # Remove this line if you're not using ActiveRecord or ActiveRecord fixtures
   config.fixture_paths = [
     Rails.root.join('spec/fixtures')
