@@ -1,6 +1,9 @@
 # 食材（データベース設計書 3.2）
 class Ingredient < ApplicationRecord
   belongs_to :user
+  has_many :recipe_ingredients
+  # この食材を材料に使っているレシピ（食材を消せるかどうかの確認に使う）
+  has_many :recipes, through: :recipe_ingredients
 
   # 前後の空白を取り除いてからチェックする（API 設計書 5章）
   normalizes :name, :unit, with: ->(value) { value.strip }
@@ -21,20 +24,10 @@ class Ingredient < ApplicationRecord
             numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 9_999_999,
                             message: "値段は0〜9,999,999円の整数にしてください",
                             allow_blank: true }
-  validate :purchase_quantity_must_have_at_most_two_decimals
+  validates :purchase_quantity, decimal_places: { maximum: 2, message: "買った量は小数2桁までにしてください" }
 
   # 1単位あたりの値段（例: 卵 10個 250円 → 25）。表示用なので小数2桁で四捨五入する（API 設計書 4.2）
   def unit_price
     (purchase_price / purchase_quantity).round(2)
   end
-
-  private
-    # 小数は2桁まで。Rails は DECIMAL(10,2) の列に入れるときに勝手に四捨五入するので、
-    # 四捨五入される前の、送られてきたままの値で確かめる
-    def purchase_quantity_must_have_at_most_two_decimals
-      raw = BigDecimal(purchase_quantity_before_type_cast.to_s, exception: false)
-      return if raw.nil? || raw == raw.round(2)
-
-      errors.add(:purchase_quantity, "買った量は小数2桁までにしてください")
-    end
 end

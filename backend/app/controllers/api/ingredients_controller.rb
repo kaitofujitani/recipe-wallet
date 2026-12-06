@@ -20,9 +20,15 @@ module Api
       save_and_render(:ok)
     end
 
+    # レシピで使われている食材は消せない（API 設計書 4.2: A-08）
     def destroy
+      return render_in_use if @ingredient.recipes.exists?
+
       @ingredient.destroy!
       head :no_content
+    rescue ActiveRecord::InvalidForeignKey
+      # 確かめたあと、消すまでの間にレシピで使われたとき（データベースの外部キーで止まる）
+      render_in_use
     end
 
     private
@@ -51,6 +57,13 @@ module Api
       # 同じユーザーの、自分以外の食材に同じ名前があるか
       def name_taken?
         Current.user.ingredients.where(name: @ingredient.name).where.not(id: @ingredient.id).exists?
+      end
+
+      # 使っているレシピも返し、画面で一覧を出せるようにする
+      def render_in_use
+        recipes = @ingredient.recipes.order(:name).map { |recipe| { id: recipe.id, name: recipe.name } }
+        render json: { code: "CONFLICT", message: "この食材はレシピで使われているため削除できません", recipes: },
+               status: :conflict
       end
 
       def render_name_taken
