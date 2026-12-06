@@ -1,11 +1,10 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   modules: ['@nuxt/eslint', '@nuxt/test-utils/module'],
-  compatibilityDate: '2025-07-15',
-  devtools: { enabled: true },
 
   // SPA として書き出し、Rails が配る（画面設計書 6.2）。Node.js のサーバーは使わない
   ssr: false,
+  devtools: { enabled: true },
 
   app: {
     head: {
@@ -19,6 +18,7 @@ export default defineNuxtConfig({
   devServer: {
     port: 5173,
   },
+  compatibilityDate: '2025-07-15',
 
   // 開発中は /api を Rails（8080）に転送し、本番と同じく画面と API を同じドメインにする
   nitro: {
