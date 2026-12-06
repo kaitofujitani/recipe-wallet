@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.2 |
+| 版 | 0.3 |
 | 作成日 | 2026-12-05 |
 | 更新日 | 2026-12-05 |
 | もとにした資料 | [要件定義書](requirements.md) 0.5、[データベース設計書](database.md) 0.2 |
@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-12-05 | 最初の下書き |
 | 0.2 | 2026-12-05 | 未決事項の Q-01〜Q-03 を案のとおりに決めた。データベースは JdbcClient で扱う（6.2）、パッケージ名は `io.github.kaitofujitani.recipewallet`（6.3）、セッションの有効期限は最後に使ってから 30日（2.1） |
+| 0.3 | 2026-12-07 | サーバーを Ruby on Rails に変えたのに合わせて直した。ログインの仕組み（2.1）、CSRF 対策（2.3）、JSON の項目名の変換（1章）、サーバーの構成（6章） |
 
 ---
 
@@ -21,7 +22,7 @@
 | 項目 | 決めたこと |
 |---|---|
 | URL | すべて `/api` から始める。名詞の複数形で、単語はハイフンでつなぐ（例: `/api/cooking-logs`） |
-| データの形式 | JSON（UTF-8）。項目名は camelCase（例: `cookedOn`） |
+| データの形式 | JSON（UTF-8）。項目名は camelCase（例: `cookedOn`）。Rails の中では snake_case（`cooked_on`）で扱い、受け取るときと返すときに変換する（6.4） |
 | 日付 | `"2026-12-05"`（ISO 8601）。月は `"2026-12"` |
 | 金額 | 円の整数（例: `250`） |
 | 量 | 数値。小数は2桁まで（例: `0.5`） |
@@ -68,25 +69,26 @@
 ## 2. ログインの仕組み
 
 ### 2.1 セッション
-- Spring Security と Spring Session（JDBC 版）を使い、ログインの状態を MySQL に保存する（[データベース設計書](database.md) 3.7）
-- ログインに成功すると、セッション ID を Cookie で返す
+- Rails 8 のログインの仕組み（`rails generate authentication`）をもとにし、ログインの状態を MySQL の `sessions` テーブルに保存する（[データベース設計書](database.md) 3.7）
+- ログインに成功すると、`sessions` の行を作り、その ID を署名して Cookie で返す（署名があるので、書き換えられたら気づける）
 
 | Cookie の設定 | 値 | 理由 |
 |---|---|---|
-| 名前 | `SESSION` | Spring Session の標準 |
+| 名前 | `session_id` | Rails のログインの仕組みの標準 |
 | `HttpOnly` | あり | JavaScript から読めないようにして、盗まれにくくする |
 | `Secure` | あり（本番） | HTTPS のときだけ送る。ローカルの開発では外す |
 | `SameSite` | `Lax` | ほかのサイトからの書き換えの操作で、Cookie が送られないようにする |
-| 有効期限 | 最後に使ってから 30日 | スマホで毎回ログインし直さなくて済むようにする |
+| 有効期限 | 最後に使ってから 30日。使うたびに Cookie の期限と `sessions.updated_at` を延ばす | スマホで毎回ログインし直さなくて済むようにする。Rails の標準（期限なし）から変える |
 
-- ログインに成功したときは、セッション ID を新しく作り直す（セッション固定攻撃を防ぐ。Spring Security の標準の動き）
+- ログインのたびに `sessions` の行を新しく作るので、セッション ID もそのたびに変わる（セッション固定攻撃を防ぐ）
 
 ### 2.2 パスワード
-- BCrypt でハッシュ化して保存する
+- Rails の `has_secure_password`（BCrypt）でハッシュ化して保存する
 - 8〜72文字（BCrypt は 72 バイトまでしか使わないため、上限を決める。半角英数字と記号を想定）
 
 ### 2.3 CSRF 対策
-- Spring Security の CSRF 対策を使う。トークンは Cookie `XSRF-TOKEN` で渡し、画面は `POST`・`PUT`・`DELETE` のときにその値をヘッダー `X-XSRF-TOKEN` に付ける
+- Rails の CSRF 対策（`protect_from_forgery`）を使う。サーバーはトークンを Cookie `CSRF-TOKEN` で渡し（画面の JavaScript から読めるよう `HttpOnly` は付けない）、画面は `POST`・`PUT`・`DELETE` のときにその値をヘッダー `X-CSRF-Token` に付ける
+- トークンが合わないときは `403` を返す
 - 画面を開いたときに `GET /api/auth/me` を呼び、このときにトークンの Cookie を受け取る
 
 ### 2.4 ログインのロック
@@ -385,40 +387,63 @@
 
 ## 6. サーバーの構成
 
+Ruby on Rails（Ruby 4.0・Rails 8.1）の API モード（画面を作らず、JSON だけを返す作り）で作る。
+
 ### 6.1 層の分け方
 
 ```mermaid
 flowchart LR
-  C[Controller<br>URL と JSON] --> S[Service<br>計算・持ち主の確認<br>トランザクション]
-  S --> R[Repository<br>SQL]
-  R --> D[(MySQL)]
+  C[Controller<br>URL と JSON<br>ログインの確認] --> M[Model<br>入力のチェック<br>費用の計算]
+  C --> Q[Query<br>複雑な検索・集計]
+  M --> D[(MySQL)]
+  Q --> D
+  C --> V[Jbuilder<br>返す JSON の形]
 ```
 
-| 層 | 役割 |
-|---|---|
-| Controller | URL と JSON を受け取り、入力をチェックして Service を呼ぶ。ログイン中のユーザーの ID を Service に渡す |
-| Service | 費用の計算、持ち主の確認、トランザクション |
-| Repository | SQL を実行する。すべてのメソッドが `userId` を受け取り、SQL の条件に入れる |
+| 層 | 場所 | 役割 |
+|---|---|---|
+| Controller | `app/controllers/api/` | URL と JSON を受け取り、ログインを確かめ、Model や Query を呼んで、結果を返す |
+| Model | `app/models/` | ActiveRecord のクラス。テーブルのつながり、入力のチェック（5章）、レシピの費用の計算（[データベース設計書](database.md) 4.2） |
+| Query | `app/queries/` | 家にある食材から探す（A-14）、月ごとの食費（A-24）のような、SQL を組み立てる処理 |
+| View | `app/views/api/` | Jbuilder で、返す JSON の形を決める |
 
 ### 6.2 データベースの扱い方
-Spring の `JdbcClient` を使い、SQL を自分で書く。
+ActiveRecord を使う。集計のように SQL で書いたほうがわかりやすいものは、Query の中で SQL を書く。
 
-| 方法 | 良いところ | 気になるところ |
-|---|---|---|
-| **JdbcClient**（使う） | 実行される SQL がそのまま見える。集計（4.3）や家にある食材から探す（4.5）のような SQL をそのまま書ける。MySQL の SQL を学べる | 単純な登録・変更の SQL も自分で書く |
-| Spring Data JPA | 単純な登録・変更を書く量が少ない | 前のアプリで使った（転用しすぎない、のルール）。Kotlin と組み合わせるための設定が要る。実行される SQL が見えにくい |
+- 開発中は、ログに出る SQL を見て、思ったとおりの SQL が実行されているかを確かめる
+- 一覧で、行ごとに SQL が実行される（N+1 問題）ことがないよう、`includes` でまとめて読む
 
-### 6.3 パッケージ（機能ごとに分ける）
+### 6.3 ユーザーごとのデータの分け方
+[データベース設計書](database.md) 5章を、次の書き方で守る。
+
+- データは必ず、ログイン中のユーザーから辿って探す（例: `Current.user.ingredients.find(params[:id])`）。`Ingredient.find(params[:id])` のように、ID だけで探さない
+- ほかのユーザーのデータを指定されたときは、見つからない（`ActiveRecord::RecordNotFound`）ので、`404` を返す
+
+### 6.4 JSON の項目名の変換
+- 受け取るとき: JSON の項目名を snake_case に変えてから Controller に渡す（`cookedOn` → `cooked_on`）
+- 返すとき: Jbuilder の設定で camelCase に変える（`cooked_on` → `cookedOn`）
+
+### 6.5 フォルダ（機能ごと）
 
 ```
-io.github.kaitofujitani.recipewallet
-├── auth          ユーザー登録・ログイン（A-01〜A-04）
-├── ingredient    食材（A-05〜A-08）
-├── recipe        レシピ・費用の計算・家にある食材から探す（A-09〜A-14）
-├── cookinglog    作った記録（A-15〜A-19）
-├── purchase      買い物の記録（A-20〜A-23）
-├── report        月ごとの食費（A-24）
-└── common        エラーの返し方・セキュリティの設定
+app/
+├── controllers/api/
+│   ├── sessions_controller.rb       ログイン・ログアウト・ログイン中のユーザー（A-02〜A-04）
+│   ├── registrations_controller.rb  ユーザー登録（A-01）
+│   ├── ingredients_controller.rb    食材（A-05〜A-08）
+│   ├── recipes_controller.rb        レシピ（A-09〜A-13）
+│   ├── recipe_searches_controller.rb 家にある食材から探す（A-14）
+│   ├── cooking_logs_controller.rb   作った記録（A-15〜A-19）
+│   ├── purchases_controller.rb      買い物の記録（A-20〜A-23）
+│   └── reports_controller.rb        月ごとの食費（A-24）
+├── models/       User・Session・Ingredient・Recipe・RecipeIngredient・CookingLog・Purchase
+├── queries/      RecipesByIngredientsQuery・MonthlyReportQuery
+└── views/api/    Jbuilder のファイル
 ```
+
+### 6.6 テスト
+- RSpec のリクエストスペック（API を呼んで、返ってくるステータスと JSON を確かめる）を中心に書く。テストのデータは FactoryBot で作る
+- テストは、本番と同じ MySQL 8.4 で動かす（ローカルは `compose.yaml` の MySQL、GitHub Actions は MySQL のサービスコンテナ）
+- コードの書き方は RuboCop で確かめる
 
 

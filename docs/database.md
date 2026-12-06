@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.2 |
+| 版 | 0.3 |
 | 作成日 | 2026-12-05 |
 | 更新日 | 2026-12-05 |
 | もとにした資料 | [要件定義書](requirements.md) 0.4 |
@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-12-05 | 最初の下書き |
 | 0.2 | 2026-12-05 | 未決事項の Q-01〜Q-04 を案のとおりに決めた。食費の内訳は2つ（4.3）、カテゴリは3つ（3.3）、使われている食材は削除できない（3.4）、ユーザー名は大文字と小文字を区別しない（3.1） |
+| 0.3 | 2026-12-07 | サーバーを Ruby on Rails に変えたのに合わせて直した。テーブルは Rails のマイグレーションで作る（1章・7章）、パスワードのカラム名を `password_digest` にした（3.1）、セッションを Rails のログインの仕組みの `sessions` テーブルで持つ（3.7） |
 
 ---
 
@@ -29,7 +30,8 @@
 | 日時 | `DATETIME`（UTC で保存） | 表示するときに日本時間に直す |
 | 日付 | `DATE` | 「作った日」「買った日」は日本時間の日付をそのまま保存する |
 | テーブルとカラムの名前 | 英小文字とアンダースコア、テーブルは複数形 | MySQL でよく使われる書き方 |
-| テーブルの作成・変更 | Flyway のマイグレーション（`V1__create_tables.sql` のような SQL ファイル） | 変更の履歴をソースコードと一緒に管理でき、どの環境でも同じ手順でテーブルを作れる |
+| テーブルの作成・変更 | Rails のマイグレーション（`db/migrate/` の Ruby のファイル）。できあがったテーブルの形は `db/schema.rb` に書き出され、これもコミットする | 変更の履歴をソースコードと一緒に管理でき、どの環境でも同じ手順でテーブルを作れる |
+| 文字コードと照合順序の設定場所 | ローカルとテストは `config/database.yml` と `compose.yaml`、本番は RDS のパラメータ | どの環境でも同じ比べ方になるようにする |
 
 ---
 
@@ -37,6 +39,7 @@
 
 ```mermaid
 erDiagram
+  users ||--o{ sessions : "ログインする"
   users ||--o{ ingredients : "登録する"
   users ||--o{ recipes : "登録する"
   users ||--o{ cooking_logs : "記録する"
@@ -49,9 +52,15 @@ erDiagram
   users {
     BIGINT id PK
     VARCHAR username UK
-    VARCHAR password_hash
+    VARCHAR password_digest
     INT failed_login_count
     DATETIME locked_until
+  }
+  sessions {
+    BIGINT id PK
+    BIGINT user_id FK
+    VARCHAR ip_address
+    VARCHAR user_agent
   }
   ingredients {
     BIGINT id PK
@@ -99,7 +108,6 @@ erDiagram
 
 - 図では主なカラムだけを書いた。すべてのカラムは「3. テーブル定義」にある
 - `created_at`・`updated_at` はすべてのテーブルにある（図では省いた）
-- ログインのセッションを保存するテーブル（3.7）は、アプリのデータとはつながらないので図には入れていない
 
 ---
 
@@ -118,7 +126,7 @@ erDiagram
 |---|---|---|---|
 | `id` | `BIGINT` | ○ | 主キー、連番 |
 | `username` | `VARCHAR(30)` | ○ | ユーザー名。ほかのユーザーと重ならない |
-| `password_hash` | `VARCHAR(100)` | ○ | BCrypt でハッシュ化したパスワード |
+| `password_digest` | `VARCHAR(100)` | ○ | BCrypt でハッシュ化したパスワード。カラム名は Rails の `has_secure_password` の決まりに合わせる |
 | `failed_login_count` | `INT` | ○ | 続けてログインに失敗した回数。成功したら 0 に戻す。初期値 0 |
 | `locked_until` | `DATETIME` | | この日時（UTC）まではログインできない。ロックしていなければ空 |
 
@@ -158,7 +166,7 @@ erDiagram
   - `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
   - `CHECK (category IN ('dish', 'sweets', 'other'))`
   - `CHECK (servings BETWEEN 1 AND 99)`
-- カテゴリは `ENUM` 型ではなく、`VARCHAR` と `CHECK` 制約で決まった値だけを入れる。`ENUM` は値を足すときにテーブルの定義を変える必要があり、Kotlin の enum とも対応づけにくいため
+- カテゴリは `ENUM` 型ではなく、`VARCHAR` と `CHECK` 制約で決まった値だけを入れる。`ENUM` は値を足すときにテーブルの定義を変える必要があり、Rails の `enum`（値を文字列で保存する書き方）とも合わせやすいため
 
 ### 3.4 recipe_ingredients（レシピの材料）
 
@@ -219,11 +227,20 @@ erDiagram
 
 ### 3.7 ログインのセッション
 
-ログインの状態は、Spring Session の JDBC 版を使ってデータベースに保存する。EC2 でアプリを再起動しても、ログインが切れないようにするため。
+### sessions（ログインのセッション）
 
-- テーブル: `SPRING_SESSION`、`SPRING_SESSION_ATTRIBUTES`
-- テーブルの定義は、Spring Session に入っている MySQL 用の SQL を使い、Flyway のマイグレーションとして作る（自分では列を設計しない）
-- セッションの有効期限と Cookie の設定は、API 設計書で決める
+ログインの状態はデータベースに保存する。EC2 でアプリを再起動しても、ログインが切れないようにするため。Rails 8 のログインの仕組み（`rails generate authentication`）が作るテーブルを使う。
+
+| カラム | 型 | 必須 | 内容 |
+|---|---|---|---|
+| `id` | `BIGINT` | ○ | 主キー、連番。Cookie には、この ID を署名して入れる |
+| `user_id` | `BIGINT` | ○ | ログインしたユーザー（`users.id`） |
+| `ip_address` | `VARCHAR(255)` | | ログインしたときの IP アドレス |
+| `user_agent` | `VARCHAR(255)` | | ログインしたときのブラウザ |
+
+- 制約: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- ログアウトしたら、その行を消す。最後に使ってから 30日たった行は、使えないものとして扱い、消す（[API 設計書](api.md) 2.1）
+- `updated_at` を「最後に使った日時」として使う
 
 ---
 
@@ -240,7 +257,7 @@ erDiagram
 - 例: 卵 2個（25円 × 2 ＝ 50円）、2人分 → 全体 50円、1人分 25円（要件定義書 T-04）
 - 途中では四捨五入せず、最後に1回だけ円にする（材料ごとに四捨五入すると、合計がずれるため）
 - レシピの費用は保存せず、表示するたびに計算する。食材の値段を変えたら、すぐに新しい値段で表示されるようにするため（要件定義書 4.1）
-- Kotlin では `BigDecimal` で計算する（`Double` は誤差が出るため）
+- Ruby では `BigDecimal` で計算する（`Float` は誤差が出るため）。Rails は `DECIMAL` のカラムを `BigDecimal` で返す
 
 ### 4.3 月ごとの食費（F-10）
 食費は買い物の記録だけを合計する（要件定義書 4.1「食費の数え方」）。
@@ -313,11 +330,8 @@ ORDER BY missing, r.name;
 
 ## 7. マイグレーション
 
-| ファイル | 内容 |
-|---|---|
-| `V1__create_tables.sql` | 3.1〜3.6 のテーブルと、6章のインデックスを作る |
-| `V2__create_session_tables.sql` | 3.7 のセッションのテーブルを作る |
-
-- 一度 main に入ったマイグレーションのファイルは書き換えない。変えるときは、新しい番号のファイルを足す
-- 開発用のテストデータはマイグレーションに入れず、別の SQL ファイルにする（本番に入らないようにするため）
+- マイグレーションは、テーブルごとに1つのファイルにする（例: `db/migrate/20261207000000_create_ingredients.rb`）。機能を作るときに、その機能のテーブルを足していく
+- `CHECK` 制約は `t.check_constraint`、外部キーは `t.references ... foreign_key: { on_delete: ... }` で書き、3章の制約がデータベースにも入るようにする（Rails の入力のチェックだけに頼らない）
+- 一度 main に入ったマイグレーションのファイルは書き換えない。変えるときは、新しいファイルを足す
+- 開発用のテストデータはマイグレーションに入れず、`db/seeds.rb` に書く。本番では使わない
 
