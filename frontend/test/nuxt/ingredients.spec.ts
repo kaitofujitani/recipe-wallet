@@ -184,6 +184,32 @@ describe('S-05 食材', () => {
     expect(server.putBodies[0]).toEqual({ name: '卵', purchaseQuantity: 10, unit: '個', purchasePrice: 300 })
   })
 
+  it('レシピで使われている食材は消せず、使っているレシピを出す', async () => {
+    fakeServer([egg])
+    registerEndpoint('/api/ingredients/1', {
+      method: 'DELETE',
+      handler: (event) => {
+        setResponseStatus(event, 409)
+        return {
+          code: 'CONFLICT',
+          message: 'この食材はレシピで使われているため削除できません',
+          recipes: [{ id: 5, name: 'オムライス' }, { id: 6, name: 'プリン' }],
+        }
+      },
+    })
+    const wrapper = await mountPage()
+
+    await wrapper.find('.item').trigger('click')
+    await wrapper.find('.ingredient-form .delete').trigger('click')
+    await wrapper.find('.confirm .danger').trigger('click')
+    await vi.waitFor(() => expect(wrapper.find('.delete-error').exists()).toBe(true))
+
+    expect(wrapper.find('.delete-error p').text()).toBe('この食材は次のレシピで使われているため削除できません')
+    const links = wrapper.findAll('.delete-error a')
+    expect(links.map(link => link.text())).toEqual(['オムライス', 'プリン'])
+    expect(links[0]!.attributes('href')).toBe('/recipes/5')
+  })
+
   it('削除は、確認で「削除する」を押したときだけ行う', async () => {
     const server = fakeServer([egg, milk])
     const wrapper = await mountPage()

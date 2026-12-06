@@ -1,13 +1,15 @@
-import { describe, expect, it } from 'vitest'
-import { mountSuspended } from '@nuxt/test-utils/runtime'
-import IndexPage from '~/pages/index.vue'
+import { describe, expect, it, vi } from 'vitest'
+import { registerEndpoint } from '@nuxt/test-utils/runtime'
 
-describe('ログインしたあとの最初の画面', () => {
-  it('ログイン中のユーザー名を表示する', async () => {
+describe('最初の画面（/）', () => {
+  it('ログインしていれば、レシピ一覧に移る', async () => {
     useAuth().user.value = { id: 1, username: 'taro' }
+    registerEndpoint('/api/recipes', () => [])
+    registerEndpoint('/api/ingredients', () => [])
 
-    const wrapper = await mountSuspended(IndexPage)
+    const router = useRouter()
+    await router.push('/')
 
-    expect(wrapper.text()).toContain('ようこそ、taro さん')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/recipes'))
   })
 })

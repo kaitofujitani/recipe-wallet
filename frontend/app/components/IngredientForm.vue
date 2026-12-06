@@ -2,11 +2,13 @@
 // 食材の登録・編集のフォーム（画面設計書 S-05・4.4）
 import type { Ingredient, IngredientInput } from '~/composables/useIngredients'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   // 編集するときは食材を渡す。登録のときは null
   ingredient: Ingredient | null
   submit: (input: IngredientInput) => Promise<void>
-}>()
+  // 同じ画面にほかのフォームがあるときに、入力欄の id が重ならないよう前に付ける
+  idPrefix?: string
+}>(), { idPrefix: '' })
 const emit = defineEmits<{ delete: [] }>()
 
 type Field = 'name' | 'purchaseQuantity' | 'unit' | 'purchasePrice'
@@ -26,25 +28,16 @@ const priceChanged = computed(() =>
   props.ingredient !== null && form.purchasePrice.trim() !== String(props.ingredient.purchasePrice),
 )
 
-// 文字数はサーバー（Ruby）と同じ数え方にする
-const length = (text: string) => Array.from(text).length
-
 // サーバーと同じきまりで確かめる（API 設計書 5章）。問題がなければ undefined
 const validators: Record<Field, (value: string) => string | undefined> = {
   name: (value) => {
     if (!value) return '食材の名前を入力してください'
-    if (length(value) > 50) return '食材の名前は50文字以内で入力してください'
+    if (charLength(value) > 50) return '食材の名前は50文字以内で入力してください'
   },
-  purchaseQuantity: (value) => {
-    if (!value) return '買った量を入力してください'
-    if (!/^\d+(\.\d+)?$/.test(value) || Number(value) <= 0 || Number(value) > 99_999_999.99) {
-      return '買った量は0より大きく、99,999,999.99以下の数にしてください'
-    }
-    if (!/^\d+(\.\d{1,2})?$/.test(value)) return '買った量は小数2桁までにしてください'
-  },
+  purchaseQuantity: value => quantityError(value, '買った量'),
   unit: (value) => {
     if (!value) return '単位を入力してください'
-    if (length(value) > 10) return '単位は10文字以内で入力してください'
+    if (charLength(value) > 10) return '単位は10文字以内で入力してください'
   },
   purchasePrice: (value) => {
     if (!value) return '値段を入力してください'
@@ -86,7 +79,8 @@ async function onSubmit() {
   }
 }
 
-const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefined)
+const fieldId = (field: Field | 'price-note') => `${props.idPrefix}${field}`
+const describedBy = (field: Field) => (errors[field] ? fieldId(field) + '-error' : undefined)
 </script>
 
 <template>
@@ -104,9 +98,9 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
     </p>
 
     <div class="field">
-      <label for="name">名前</label>
+      <label :for="fieldId('name')">名前</label>
       <input
-        id="name"
+        :id="fieldId('name')"
         v-model="form.name"
         type="text"
         autocomplete="off"
@@ -117,7 +111,7 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
       >
       <p
         v-if="errors.name"
-        id="name-error"
+        :id="fieldId('name') + '-error'"
         class="field-error"
       >
         {{ errors.name }}
@@ -126,9 +120,9 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
 
     <div class="row">
       <div class="field">
-        <label for="purchaseQuantity">買った量</label>
+        <label :for="fieldId('purchaseQuantity')">買った量</label>
         <input
-          id="purchaseQuantity"
+          :id="fieldId('purchaseQuantity')"
           v-model="form.purchaseQuantity"
           type="text"
           inputmode="decimal"
@@ -140,7 +134,7 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
         >
         <p
           v-if="errors.purchaseQuantity"
-          id="purchaseQuantity-error"
+          :id="fieldId('purchaseQuantity') + '-error'"
           class="field-error"
         >
           {{ errors.purchaseQuantity }}
@@ -148,9 +142,9 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
       </div>
 
       <div class="field">
-        <label for="unit">単位</label>
+        <label :for="fieldId('unit')">単位</label>
         <input
-          id="unit"
+          :id="fieldId('unit')"
           v-model="form.unit"
           type="text"
           autocomplete="off"
@@ -161,7 +155,7 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
         >
         <p
           v-if="errors.unit"
-          id="unit-error"
+          :id="fieldId('unit') + '-error'"
           class="field-error"
         >
           {{ errors.unit }}
@@ -170,28 +164,28 @@ const describedBy = (field: Field) => (errors[field] ? `${field}-error` : undefi
     </div>
 
     <div class="field">
-      <label for="purchasePrice">値段（円）</label>
+      <label :for="fieldId('purchasePrice')">値段（円）</label>
       <input
-        id="purchasePrice"
+        :id="fieldId('purchasePrice')"
         v-model="form.purchasePrice"
         type="text"
         inputmode="numeric"
         autocomplete="off"
         placeholder="250"
         :aria-invalid="Boolean(errors.purchasePrice)"
-        :aria-describedby="describedBy('purchasePrice') ?? (priceChanged ? 'price-note' : undefined)"
+        :aria-describedby="describedBy('purchasePrice') ?? (priceChanged ? fieldId('price-note') : undefined)"
         @blur="validate('purchasePrice')"
       >
       <p
         v-if="errors.purchasePrice"
-        id="purchasePrice-error"
+        :id="fieldId('purchasePrice') + '-error'"
         class="field-error"
       >
         {{ errors.purchasePrice }}
       </p>
       <p
         v-else-if="priceChanged"
-        id="price-note"
+        :id="fieldId('price-note')"
         class="hint"
       >
         この食材を使うレシピの費用が変わります（作った記録の費用は変わりません）

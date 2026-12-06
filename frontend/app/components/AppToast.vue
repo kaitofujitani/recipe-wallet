@@ -21,7 +21,7 @@ const { message } = useToast()
 .toast-region {
   position: fixed;
   right: 0;
-  bottom: calc(var(--space-8) + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-offset) + var(--space-8));
   left: 0;
   z-index: 20;
   display: flex;

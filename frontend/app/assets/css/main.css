@@ -18,9 +18,22 @@
   --space-4: 16px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-16: 64px;
   --tap-size: 44px;
 
+  /* 下のタブの高さと、下に固定する部品（追加ボタン・お知らせ）をタブの上に出すための余白 */
+  --tab-bar-height: 56px;
+  --bottom-offset: calc(var(--tab-bar-height) + env(safe-area-inset-bottom));
+  --side-nav-width: 200px;
+
   color-scheme: light dark;
+}
+
+/* 広い画面ではタブが左に移るので、下に余白はいらない */
+@media (min-width: 768px) {
+  :root {
+    --bottom-offset: 0px;
+  }
 }
 
 /* ダークモード: 端末の設定に合わせて、変数だけを上書きする */
