@@ -1,4 +1,4 @@
-// レシピの API（A-09〜A-13）を呼ぶ
+// レシピの API（A-09〜A-14）を呼ぶ
 import type { Category } from '~/utils/recipe'
 
 export type RecipeSummary = {
@@ -33,6 +33,17 @@ export type RecipeInput = {
   ingredients: { ingredientId: number, quantity: number }[]
 }
 
+// 家にある食材から探した結果（A-14）
+export type RecipeMatch = {
+  id: number
+  name: string
+  costPerServing: number
+  totalIngredients: number
+  // 足りない材料の数。0 なら、選んだ食材だけで作れる
+  missingCount: number
+  missing: { ingredientId: number, name: string }[]
+}
+
 export type RecipeFilters = { q?: string, category?: Category }
 
 export function useRecipes() {
@@ -52,5 +63,7 @@ export function useRecipes() {
     create: (input: RecipeInput) => api.post<RecipeDetail>('/api/recipes', input),
     update: (id: number, input: RecipeInput) => api.put<RecipeDetail>(`/api/recipes/${id}`, input),
     remove: (id: number) => api.del<unknown>(`/api/recipes/${id}`),
+    byIngredients: (ingredientIds: number[]) =>
+      api.get<RecipeMatch[]>(`/api/recipes/by-ingredients?ingredientIds=${ingredientIds.join(',')}`),
   }
 }

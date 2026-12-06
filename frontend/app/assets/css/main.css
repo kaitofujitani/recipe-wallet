@@ -10,6 +10,9 @@
   --color-on-primary: #ffffff;
   --color-danger: #b91c1c;
   --color-danger-bg: #fef2f2;
+  /* 「すぐ作れる！」のような、うれしい知らせ */
+  --color-success: #15803d;
+  --color-success-bg: #f0fdf4;
 
   --radius: 8px;
   --space-1: 4px;
@@ -49,6 +52,8 @@
     --color-on-primary: #1c1917;
     --color-danger: #fca5a5;
     --color-danger-bg: #450a0a;
+    --color-success: #86efac;
+    --color-success-bg: #052e16;
   }
 }
 

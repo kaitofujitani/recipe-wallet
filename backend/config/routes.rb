@@ -11,7 +11,8 @@ Rails.application.routes.draw do
 
     # 食材（API 設計書 4.2）
     resources :ingredients, only: %i[index create update destroy]
-    # レシピ（API 設計書 4.3）
+    # レシピ（API 設計書 4.3）。/recipes/by-ingredients が /recipes/:id（詳細）と取り違えられないよう、先に書く
+    get "recipes/by-ingredients" => "recipe_searches#index"
     resources :recipes, only: %i[index show create update destroy]
   end
 
