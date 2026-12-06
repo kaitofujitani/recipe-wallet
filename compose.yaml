@@ -1,0 +1,28 @@
+# ローカルの開発とテストで使う MySQL。本番（RDS）と同じ版・文字コード・照合順序にそろえる（データベース設計書 1章）
+# 起動: docker compose up -d   止める: docker compose stop
+# ここのパスワードはローカルの開発専用。本番の値は Parameter Store に置く（インフラ構成書 8章）
+services:
+  db:
+    image: mysql:8.4
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_ja_0900_as_cs
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: recipewallet_development
+      MYSQL_USER: recipewallet
+      MYSQL_PASSWORD: recipewallet
+    ports:
+      - "3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+      - ./dev/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

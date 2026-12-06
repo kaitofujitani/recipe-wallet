@@ -1,0 +1,56 @@
+# PR と main への push のたびに、画面とサーバーのチェックとテストを動かす
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: 画面（Nuxt）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # postinstall の nuxt prepare で .nuxt/ ができ、lint と型チェックで使う
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      # 本番と同じく、SPA として書き出せるかを確かめる
+      - run: npm run generate
+
+  backend:
+    name: サーバー（Rails）
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      RAILS_ENV: test
+    steps:
+      - uses: actions/checkout@v5
+      # ローカルと同じ compose.yaml で MySQL を起動する（文字コード・照合順序をそろえるため）
+      - name: MySQL を起動する
+        working-directory: .
+        run: docker compose up -d --wait db
+      - uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+      - run: bin/rubocop
+      - run: bin/brakeman --quiet --no-pager --exit-on-warn --exit-on-error
+      - run: bin/bundler-audit
+      - run: bin/rails db:prepare
+      - run: bundle exec rspec

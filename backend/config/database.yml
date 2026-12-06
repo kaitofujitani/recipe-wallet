@@ -1,0 +1,30 @@
+# MySQL 8.4 に trilogy でつなぐ。
+# 文字コードと照合順序は、データベース設計書 1章のとおりにそろえる。
+# 接続先は環境変数で上書きする。未設定なら、ローカルの開発用 DB（リポジトリのルートの compose.yaml）につなぐ。
+default: &default
+  adapter: trilogy
+  encoding: utf8mb4
+  collation: utf8mb4_ja_0900_as_cs
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("DB_HOST") { "127.0.0.1" } %>
+  port: <%= ENV.fetch("DB_PORT") { 3306 } %>
+  username: <%= ENV.fetch("DB_USERNAME") { "recipewallet" } %>
+  password: <%= ENV.fetch("DB_PASSWORD") { "recipewallet" } %>
+  variables:
+    time_zone: "+00:00"
+
+development:
+  <<: *default
+  database: recipewallet_development
+
+# テストのたびに中身を消して作り直す。開発用とは別のデータベースにする
+test:
+  <<: *default
+  database: recipewallet_test
+
+# 本番の接続先とパスワードは、環境変数で渡す（インフラ構成書 8章）。ここには書かない
+production:
+  <<: *default
+  database: <%= ENV.fetch("DB_NAME") { "recipewallet" } %>
+  username: <%= ENV["DB_USERNAME"] %>
+  password: <%= ENV["DB_PASSWORD"] %>
