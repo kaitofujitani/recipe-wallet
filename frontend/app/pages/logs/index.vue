@@ -1,6 +1,5 @@
 <script setup lang="ts">
 // S-07a 記録（作った記録の一覧）（画面設計書 S-07a）
-// 上の「作った ／ 買い物」の切り替えは、買い物の記録（S-08）ができたら足す
 import type { CookingLogSummary } from '~/composables/useCookingLogs'
 import type { RecipeSummary } from '~/composables/useRecipes'
 
@@ -81,6 +80,8 @@ async function openPicker() {
     <h1 class="visually-hidden">
       作った記録
     </h1>
+
+    <RecordTabs :month="month" />
 
     <div class="month">
       <button
