@@ -92,6 +92,7 @@ async function onLogout() {
     <main class="content">
       <slot />
     </main>
+    <TabBar />
     <AppToast />
   </div>
 </template>
@@ -165,6 +166,14 @@ async function onLogout() {
 .content {
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--space-4);
+  /* 下のタブに、最後の行が隠れないようにする */
+  padding: var(--space-4) var(--space-4) calc(var(--bottom-offset) + var(--space-4));
+}
+
+/* 広い画面では、左のタブの分だけ右に寄せる */
+@media (min-width: 768px) {
+  .default-layout {
+    padding-left: var(--side-nav-width);
+  }
 }
 </style>

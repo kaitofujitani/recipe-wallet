@@ -44,10 +44,13 @@ const editing = ref<Ingredient | null>(null)
 // 開くたびにフォームを作り直して、前に入れた値やエラーを残さない
 const formKey = ref(0)
 const deleteError = ref('')
+// レシピで使われていて消せないときの、使っているレシピ（A-08 の 409）
+const usedInRecipes = ref<{ id: number, name: string }[]>([])
 
 function openSheet(ingredient: Ingredient | null) {
   editing.value = ingredient
   deleteError.value = ''
+  usedInRecipes.value = []
   formKey.value++
   sheetOpen.value = true
 }
@@ -74,6 +77,11 @@ async function confirmDelete() {
     await refresh()
   }
   catch (error) {
+    if (error instanceof ApiError && error.status === 409 && Array.isArray(error.data.recipes)) {
+      deleteError.value = 'この食材は次のレシピで使われているため削除できません'
+      usedInRecipes.value = error.data.recipes as { id: number, name: string }[]
+      return
+    }
     deleteError.value = error instanceof ApiError ? error.message : '通信に失敗しました。もう一度お試しください'
   }
 }
@@ -183,13 +191,23 @@ async function confirmDelete() {
       v-model:open="sheetOpen"
       :title="editing ? '食材を編集' : '食材を登録'"
     >
-      <p
+      <div
         v-if="deleteError"
         class="delete-error"
         role="alert"
       >
-        {{ deleteError }}
-      </p>
+        <p>{{ deleteError }}</p>
+        <ul v-if="usedInRecipes.length > 0">
+          <li
+            v-for="recipe in usedInRecipes"
+            :key="recipe.id"
+          >
+            <NuxtLink :to="`/recipes/${recipe.id}`">
+              {{ recipe.name }}
+            </NuxtLink>
+          </li>
+        </ul>
+      </div>
       <IngredientForm
         :key="formKey"
         :ingredient="editing"
@@ -294,6 +312,19 @@ async function confirmDelete() {
   margin: 0 0 var(--space-2);
 }
 
+.delete-error p {
+  margin: 0;
+}
+
+.delete-error ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-6);
+}
+
+.delete-error a {
+  color: inherit;
+}
+
 .error-band button,
 .primary {
   min-height: var(--tap-size);
@@ -318,7 +349,7 @@ async function confirmDelete() {
 .fab {
   position: fixed;
   right: var(--space-4);
-  bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
+  bottom: calc(var(--bottom-offset) + var(--space-4));
   width: 56px;
   height: 56px;
   border: none;

@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly fieldErrors: FieldError[] = [],
+    // エラーの JSON の全体。409 で返る「使っているレシピ」のような、決まった項目以外を読むときに使う
+    readonly data: Record<string, unknown> = {},
   ) {
     super(message)
   }
@@ -26,7 +28,7 @@ function toApiError(error: unknown): ApiError {
   const status = (error as { response?: { status?: number } }).response?.status ?? 0
   const data = (error as { data?: Partial<{ code: string, message: string, fieldErrors: FieldError[] }> }).data
   if (status && data?.code && data.message) {
-    return new ApiError(status, data.code, data.message, data.fieldErrors ?? [])
+    return new ApiError(status, data.code, data.message, data.fieldErrors ?? [], data as Record<string, unknown>)
   }
   return new ApiError(status, 'NETWORK_ERROR', '通信に失敗しました。もう一度お試しください')
 }
