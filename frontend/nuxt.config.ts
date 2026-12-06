@@ -14,6 +14,9 @@ export default defineNuxtConfig({
     },
   },
 
+  // 色などの CSS 変数と、全体の見た目（画面設計書 6.1）
+  css: ['~/assets/css/main.css'],
+
   // 開発用のサーバーは 5173 に固定する（Nuxt の標準の 3000 から変える）
   devServer: {
     port: 5173,
