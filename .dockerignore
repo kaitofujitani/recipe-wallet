@@ -1,0 +1,33 @@
+# イメージを作るときに送らないもの（ルートの Dockerfile 用）
+
+# Git・資料・インフラ・開発用のファイル
+/.git/
+/.github/
+/docs/
+/dev/
+/infra/
+/compose.yaml
+**/.DS_Store
+
+# 秘密の値（イメージに入れない。インフラ構成書 8章）
+**/.env*
+/backend/config/master.key
+/backend/config/credentials/*.key
+
+# 画面: 依存パッケージと、作ったもの（イメージの中で作り直す）
+/frontend/node_modules/
+/frontend/.nuxt/
+/frontend/.output/
+/frontend/.data/
+/frontend/.cache/
+/frontend/coverage/
+
+# サーバー: ログ・一時ファイル・テスト
+/backend/.bundle
+/backend/log/*
+/backend/tmp/*
+!/backend/log/.keep
+!/backend/tmp/.keep
+/backend/storage/*
+/backend/spec/
+/backend/.devcontainer

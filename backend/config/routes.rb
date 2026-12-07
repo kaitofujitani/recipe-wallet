@@ -27,4 +27,7 @@ Rails.application.routes.draw do
   get "up" => "rails/health#show", as: :rails_health_check
   # 画面からサーバーにつながるかを確かめる（ログインしなくても使える）
   get "api/health" => "rails/health#show"
+
+  # /api 以外の URL には、画面の index.html を返す（インフラ構成書 5.1）。いちばん最後に書く
+  get "*path", to: "spa#index", format: false, constraints: ->(request) { !request.path.start_with?("/api/") }
 end

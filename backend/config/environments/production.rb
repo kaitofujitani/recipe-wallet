@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../../lib/origin_verify"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -12,14 +13,21 @@ Rails.application.configure do
   # Full error reports are disabled.
   config.consider_all_requests_local = false
 
-  # Cache assets for far-future expiry since they are all digest stamped.
-  config.public_file_server.headers = { "cache-control" => "public, max-age=#{1.year.to_i}" }
+  # public/ のファイル（書き出した画面）は、ブラウザに毎回新しいかを確かめさせる。
+  # index.html を長くキャッシュされると、新しい版を公開しても古い画面が出てしまうため。
+  # 名前に中身のハッシュが付く /_nuxt/ のファイルは、CloudFront が長くキャッシュする（インフラ構成書 7.1）
+  config.public_file_server.headers = { "cache-control" => "no-cache" }
 
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
+  # ブラウザとは CloudFront が HTTPS で話し、EC2 には HTTP で届く。EC2 には CloudFront からしか届かないので、
+  # もとは HTTPS で来たとして扱い、Secure 付きの Cookie を出す（インフラ構成書 7.1）
   config.assume_ssl = true
+
+  # CloudFront の秘密のヘッダーが合わないリクエストを断る（インフラ構成書 4.3）。いちばん外側に置く
+  config.middleware.insert_before 0, OriginVerify, secret: ENV["ORIGIN_VERIFY_SECRET"]
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true
