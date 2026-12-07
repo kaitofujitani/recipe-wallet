@@ -2,7 +2,7 @@ module Api
   # 作った記録の一覧（A-15）・詳細（A-16）・追加（A-17）・変更（A-18）・削除（A-19）
   # どの操作も、ログイン中のユーザーの記録だけを扱う（API 設計書 6.3）
   class CookingLogsController < ApplicationController
-    MONTH_FORMAT = /\A(\d{4})-(0[1-9]|1[0-2])\z/
+    include MonthParam
 
     before_action :set_cooking_log, only: %i[show update destroy]
 
@@ -66,19 +66,6 @@ module Api
 
       def purchase_rows
         (cooking_log_params[:purchases] || []).map { |row| row.to_h.symbolize_keys }
-      end
-
-      # month=2026-12 を、その月の1日にする。省いたら今月。形が違えば nil（400 にする）
-      def parse_month
-        return Date.current.beginning_of_month if params[:month].blank?
-
-        match = params[:month].to_s.match(MONTH_FORMAT)
-        match && Date.new(match[1].to_i, match[2].to_i, 1)
-      end
-
-      def render_invalid_month
-        render_error(:bad_request, "VALIDATION_ERROR", "入力に誤りがあります",
-                     field_errors: [ { field: "month", message: "月は 2026-12 のような形にしてください" } ])
       end
   end
 end

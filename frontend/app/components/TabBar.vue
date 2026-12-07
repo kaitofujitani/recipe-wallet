@@ -4,11 +4,13 @@
 const TABS = [
   { to: '/recipes', label: 'レシピ', icon: '📖' },
   { to: '/search', label: '探す', icon: '🔍' },
-  { to: '/logs', label: '記録', icon: '📝' },
+  // 「記録」は、作った記録（/logs）と買い物の記録（/purchases）のどちらを見ていても選ばれた色にする
+  { to: '/logs', label: '記録', icon: '📝', also: ['/purchases'] },
 ] as const
 
 const route = useRoute()
-const isActive = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
+const matches = (path: string) => route.path === path || route.path.startsWith(`${path}/`)
+const isActive = (tab: (typeof TABS)[number]) => matches(tab.to) || ('also' in tab && tab.also.some(matches))
 </script>
 
 <template>
@@ -24,8 +26,8 @@ const isActive = (to: string) => route.path === to || route.path.startsWith(`${t
         <NuxtLink
           :to="tab.to"
           class="tab"
-          :class="{ active: isActive(tab.to) }"
-          :aria-current="isActive(tab.to) ? 'page' : undefined"
+          :class="{ active: isActive(tab) }"
+          :aria-current="isActive(tab) ? 'page' : undefined"
         >
           <span
             class="icon"

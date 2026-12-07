@@ -1,4 +1,5 @@
 // 作った記録の API（A-15〜A-19）を呼ぶ
+import type { Purchase } from '~/composables/usePurchases'
 
 export type CookingLogSummary = {
   id: number
@@ -10,17 +11,6 @@ export type CookingLogSummary = {
   cost: number
   // この記録のために買ったものの合計（円）
   purchasedTotal: number
-}
-
-export type Purchase = {
-  id: number
-  purchasedOn: string
-  store: string | null
-  itemName: string
-  amount: number
-  memo: string | null
-  cookingLogId: number | null
-  recipeName: string | null
 }
 
 export type CookingLogDetail = CookingLogSummary & {

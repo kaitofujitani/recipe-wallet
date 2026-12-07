@@ -16,6 +16,8 @@ Rails.application.routes.draw do
     resources :recipes, only: %i[index show create update destroy]
     # 作った記録（API 設計書 4.4）
     resources :cooking_logs, path: "cooking-logs", only: %i[index show create update destroy]
+    # 買い物の記録（API 設計書 4.5）
+    resources :purchases, only: %i[index create update destroy]
   end
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
