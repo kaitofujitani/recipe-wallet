@@ -13,6 +13,10 @@
   /* 「すぐ作れる！」のような、うれしい知らせ */
   --color-success: #15803d;
   --color-success-bg: #f0fdf4;
+  /* グラフの系列の色（食費の内訳）。色覚の多様性と背景とのコントラストを、
+     色の確認用のスクリプトで確かめた組み合わせ（ダークモードは下で別に決める） */
+  --chart-cooking: #c2410c;
+  --chart-other: #257de0;
 
   --radius: 8px;
   --space-1: 4px;
@@ -54,6 +58,8 @@
     --color-danger-bg: #450a0a;
     --color-success: #86efac;
     --color-success-bg: #052e16;
+    --chart-cooking: #e76624;
+    --chart-other: #338ced;
   }
 }
 

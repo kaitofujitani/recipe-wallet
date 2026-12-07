@@ -1,4 +1,4 @@
-# 一覧の ?month=2026-12 を読む（API 設計書 4.4・4.5: A-15・A-20）。作った記録と買い物の記録で共通
+# ?month=2026-12 のような月を読む（API 設計書 4.4〜4.6: A-15・A-20・A-24）。作った記録・買い物の記録・食費で共通
 module MonthParam
   extend ActiveSupport::Concern
 
@@ -9,7 +9,12 @@ module MonthParam
     def parse_month
       return Date.current.beginning_of_month if params[:month].blank?
 
-      match = params[:month].to_s.match(MONTH_FORMAT)
+      month_from(params[:month])
+    end
+
+    # "2026-12" を、その月の1日にする。形が違えば nil
+    def month_from(value)
+      match = value.to_s.match(MONTH_FORMAT)
       match && Date.new(match[1].to_i, match[2].to_i, 1)
     end
 
