@@ -2,7 +2,7 @@
 
 | 項目 | 内容 |
 |---|---|
-| 版 | 0.6 |
+| 版 | 0.7 |
 | 作成日 | 2026-12-06 |
 | 更新日 | 2026-12-07 |
 | もとにした資料 | [要件定義書](requirements.md) 0.7、[API 設計書](api.md) 0.2 |
@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-12-06 | 最初の下書き |
 | 0.2 | 2026-12-06 | 構成のコードを Terraform に決めた。AWS のアカウントの状態を確かめ、リージョンをシドニーに変えた（東京が使えないため）。料金の目安をシドニーの料金表で確かめ、クレジットのことを加えた（10章） |
+| 0.7 | 2026-12-07 | main の CI が通ったら、GitHub Actions がイメージを ECR に置くようにした（9.1） |
 | 0.6 | 2026-12-07 | 環境を作った。止めていてもかかる料金を減らすため、RDS の管理者のパスワードを Secrets Manager から Parameter Store に移し、EC2 のディスクを 8GB にした。アプリ用の DB のユーザーを作る手順を書いた（5章・6章・8章・9章・10章） |
 | 0.5 | 2026-12-07 | Terraform のコードを書いたときに決めたことを書いた。state はこのパソコンに置く、秘密の値を state に入れない方法、CloudFront は IPv4 だけ、`index.html` などの URL でも Cookie・ヘッダーを送る、TLS は CloudFront の標準の証明書のまま（1章・7章・8章） |
 | 0.4 | 2026-12-07 | 本番のイメージを作ったときに決めたことを書いた。Dockerfile はリポジトリのルートに置く、秘密のヘッダーを確かめない例外は `/up` だけ、Rails は画面のファイルをキャッシュさせず `/_nuxt/` は CloudFront が長くキャッシュする（4.3・5.1・7.1） |
@@ -209,7 +210,7 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 
 ### 9.1 新しい版の公開
 
-最初の環境づくりは次の順に行う: `terraform apply` → `scripts/put-secrets.sh`（秘密の値）→ `scripts/push-image.sh`（イメージを ECR に置く）→ `scripts/create-db-user.sh`（アプリ用の DB のユーザー）→ `scripts/start.sh`。GitHub Actions で自動で push する仕組みができるまでは、`push-image.sh` で手で置く
+最初の環境づくりは次の順に行う: `terraform apply` → `scripts/put-secrets.sh`（秘密の値）→ `scripts/push-image.sh`（イメージを ECR に置く）→ `scripts/create-db-user.sh`（アプリ用の DB のユーザー）→ `scripts/start.sh`。2回目からは、main にマージすれば GitHub Actions（`.github/workflows/deploy.yml`）が置く。手元から置きたいときは `push-image.sh` を使う
 ```mermaid
 flowchart LR
   M[main にマージ] --> T[テスト・lint]
@@ -218,7 +219,9 @@ flowchart LR
   P --> S[次に EC2 を起動したときに<br>最新のイメージで動く]
 ```
 
-- GitHub Actions は、AWS のアクセスキーを使わずに、OIDC で一時的な権限を受け取る（長く使える鍵を GitHub に置かないため）。この権限は、決まった ECR のリポジトリへの push だけにする
+- main の CI（`.github/workflows/ci.yml`）が成功したら、`deploy.yml` が動く。CI が確かめたのと同じコミットで、Arm のランナー（`ubuntu-24.04-arm`）でイメージを作る。名前は `latest` とコミットの ID の2つを付ける
+- GitHub Actions は、AWS のアクセスキーを使わずに、OIDC で一時的な権限を受け取る（長く使える鍵を GitHub に置かないため）。この権限は、決まった ECR のリポジトリへの push だけにする。使えるのはこのリポジトリの main ブランチからだけ（`infra/github.tf`）
+- 使うロールの ARN は、リポジトリの変数 `AWS_DEPLOY_ROLE_ARN` に入れる（秘密の値ではないが、アカウント ID をコードに書かないため）
 - EC2 が動いている間に新しい版にしたいときは、`start.sh` と同じように EC2 を再起動する
 - ECR には最新の5つのイメージだけを残し、古いものは自動で消す
 - データベースのテーブルの変更は、アプリの起動時に `bin/rails db:prepare` が行う（[データベース設計書](database.md) 7章）
