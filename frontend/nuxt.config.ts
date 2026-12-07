@@ -30,6 +30,14 @@ export default defineNuxtConfig({
     },
   },
 
+  // 食費のグラフのライブラリを、開発用のサーバーの起動時に読み込んでおく。
+  // 指定しないと、はじめて食費の画面を開いたときに見つけて、画面を読み込み直してしまう
+  vite: {
+    optimizeDeps: {
+      include: ['chart.js', 'vue-chartjs'],
+    },
+  },
+
   // コードの書き方（インデント・引用符など）も ESLint でそろえる
   eslint: {
     config: {

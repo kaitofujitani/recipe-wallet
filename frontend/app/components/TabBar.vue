@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // 画面の下のタブ（画面設計書 4.1）。広い画面では左に縦に並べる
-// 「食費」は、その画面ができたら足す
 const TABS = [
   { to: '/recipes', label: 'レシピ', icon: '📖' },
   { to: '/search', label: '探す', icon: '🔍' },
   // 「記録」は、作った記録（/logs）と買い物の記録（/purchases）のどちらを見ていても選ばれた色にする
   { to: '/logs', label: '記録', icon: '📝', also: ['/purchases'] },
+  { to: '/reports', label: '食費', icon: '💴' },
 ] as const
 
 const route = useRoute()
