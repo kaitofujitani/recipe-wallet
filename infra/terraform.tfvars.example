@@ -1,0 +1,8 @@
+# 見本。terraform.tfvars に写して、自分の値に変える（terraform.tfvars は Git に入れない）
+
+# CloudFront で開けてよいブラウザの IP。自分の IP は https://checkip.amazonaws.com で調べられる。
+# 提出するときは [] にすると、誰でも開けるようになる
+allowed_ips = ["203.0.113.10"]
+
+# 料金が予算を超えそう・超えたときに知らせるメールアドレス
+budget_email = "you@example.com"

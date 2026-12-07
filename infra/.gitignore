@@ -1,0 +1,10 @@
+# Terraform が作るもの。state には AWS の中身が書かれるので、Git には入れない
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+
+# 人によって変わる値（IP・メールアドレス）。見本の terraform.tfvars.example だけを入れる
+*.tfvars
+!terraform.tfvars.example
