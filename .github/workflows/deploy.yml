@@ -1,0 +1,59 @@
+# main の CI が通ったら、アプリのイメージ（Arm 向け）を作って ECR に置く（インフラ構成書 9.1）。
+# 置いたイメージは、次に EC2 を起動したとき（infra/scripts/start.sh）に使われる
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  # 手で動かすこともできる（Actions の画面から）
+  workflow_dispatch:
+
+# 同時に2つ動かさない。新しいほうを待たせる
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write # OIDC で AWS の一時的な権限を受け取るため
+
+env:
+  AWS_REGION: ap-southeast-2
+  ECR_REPOSITORY: recipe-wallet
+
+jobs:
+  push-image:
+    name: イメージを ECR に置く
+    # CI が成功したときだけ（手で動かしたときは、そのまま）
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # EC2 が Arm なので、Arm の環境でそのまま作る（ほかの CPU のまねをすると遅いため）
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # CI が確かめたのと同じコミットを使う
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      # latest（EC2 が取る）と、コミットの ID（どの版かを後から追えるように）の2つの名前を付ける
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
+            ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ github.event.workflow_run.head_sha || github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
