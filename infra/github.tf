@@ -1,10 +1,14 @@
 # GitHub Actions がイメージを ECR に push するための権限（インフラ構成書 9.1）
 # AWS のアクセスキーを GitHub に置かず、OIDC で、そのたびに一時的な権限を受け取る
 
-variable "github_repository" {
-  description = "イメージを push してよい GitHub のリポジトリ（owner/name）"
+# このリポジトリは GitHub の immutable subject を使うので、証明の sub に、名前だけでなく
+# アカウントとリポジトリの番号も入る（repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:...）。
+# 名前を消して同じ名前で作り直されても、番号が違うので、なりすませない。
+# 今の値は gh api repos/<owner>/<repo>/actions/oidc/customization/sub の sub_claim_prefix で確かめられる
+variable "github_sub_prefix" {
+  description = "イメージを push してよい GitHub のリポジトリの、OIDC の sub の先頭"
   type        = string
-  default     = "kaitofujitani/recipe-wallet"
+  default     = "repo:kaitofujitani@312973771/recipe-wallet@1484555570"
 }
 
 # GitHub Actions が発行する「どのリポジトリのどのブランチから来たか」の証明を、AWS が信じられるようにする
@@ -25,7 +29,7 @@ resource "aws_iam_role" "github_deploy" {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           # このリポジトリの main ブランチからだけ。ほかのブランチ・PR・ほかのリポジトリからは使えない
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub" = "${var.github_sub_prefix}:ref:refs/heads/main"
         }
       }
     }]

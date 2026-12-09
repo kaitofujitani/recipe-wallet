@@ -61,10 +61,11 @@ resource "aws_cloudfront_distribution" "main" {
 
   # 送り先は EC2 のパブリック DNS 名。起動するたびに変わるので、scripts/start.sh が入れ直す（4.1）。
   # 秘密のヘッダー（X-Origin-Verify）も start.sh が入れる（値を Terraform の state に入れないため）。
-  # そのため、作ったあとは Terraform で送り先を変えない（ignore_changes）
+  # そのため、作ったあとは Terraform で送り先を変えない（ignore_changes）。
+  # EC2 を止めている間は DNS 名が空になり、空のままだと Terraform のチェックで止まるので、仮の名前を入れる（使われない）
   origin {
     origin_id   = local.origin_id
-    domain_name = aws_instance.app.public_dns
+    domain_name = aws_instance.app.public_dns != "" ? aws_instance.app.public_dns : "ec2-stopped.invalid"
 
     custom_origin_config {
       http_port              = 80
