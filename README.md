@@ -2,7 +2,9 @@
 
 自分のレシピを登録し、**料理にいくらかかったか・今月いくら食費を使ったか**がわかる、スマホ向けのレシピ帳です。
 
-> 作っている途中です。機能ができるたびに、この README を更新します。
+**公開 URL**: https://d1p8qeh1a8gcvt.cloudfront.net
+
+> 料金を抑えるため、AWS のサーバーはふだん止めていて、見せるときだけ動かしています。また、提出するまでは開ける IP を絞っています。開けないときは、[スクリーンショット](#2-スクリーンショット)で動いている様子をご覧ください。
 
 ## 1. アプリの概要と作った理由
 
@@ -64,14 +66,60 @@
 
 ## 4. 構成図
 
+AWS の環境は、すべて Terraform のコード（[infra/](infra/)）で作っています。
+
 ```mermaid
 flowchart LR
-  U[ブラウザ<br>スマホ・パソコン] -- HTTPS --> CF[CloudFront]
+  U[ブラウザ<br>スマホ・パソコン] -- HTTPS --> CF[CloudFront<br>開ける IP の確認]
+
   subgraph AWS["AWS シドニーリージョン"]
-    CF -- HTTP --> EC2[EC2<br>Docker<br>Ruby on Rails<br>画面のファイルも配る]
-    EC2 -- 3306 --> RDS[(RDS<br>MySQL 8.4)]
+    CF -- "HTTP<br>秘密のヘッダー付き" --> EC2
+    subgraph VPC["VPC"]
+      EC2[EC2 t4g.micro<br>Docker<br>Ruby on Rails<br>画面のファイルも配る]
+      RDS[(RDS<br>MySQL 8.4)]
+      EC2 -- 3306 --> RDS
+    end
+    ECR[ECR<br>アプリのイメージ]
+    PS[Parameter Store<br>秘密の値]
+    CW[CloudWatch Logs]
+    SC[EventBridge Scheduler<br>毎晩止める]
   end
+
+  GH[GitHub Actions] -- "OIDC<br>イメージを push" --> ECR
+  ECR -. "起動するたびに最新を取る" .-> EC2
+  PS -.-> EC2
+  EC2 -. ログ .-> CW
+  SC -. "EC2 と RDS を止める" .-> EC2
 ```
+
+| サービス | 役割 |
+|---|---|
+| CloudFront | HTTPS の入口。画面の部品（JavaScript・CSS）をキャッシュする。提出するまでは、決まった IP だけを通す |
+| EC2 | Docker で Rails を動かす。API と、書き出した画面のファイルの両方を配る |
+| RDS | MySQL 8.4。インターネットにはつながず、EC2 からだけ使える |
+| ECR | アプリのイメージの置き場。最新の5つだけを残す |
+| Parameter Store | DB のパスワードなどの秘密の値 |
+| CloudWatch Logs | アプリのログ（7日で消す） |
+| EventBridge Scheduler | 止め忘れに備えて、毎晩 2時に EC2 と RDS を止める |
+| AWS Budgets | 料金が月の予算を超えそうなときに、メールで知らせる |
+
+### 公開の流れ
+
+1. PR を main にマージすると、GitHub Actions がテストとチェックを動かす
+2. 通ったら、Arm 向けのイメージを作って ECR に置く。AWS のアクセスキーは GitHub に置かず、OIDC でそのたびに一時的な権限を受け取る
+3. 見せるときに `bash infra/scripts/start.sh` で RDS と EC2 を起動する。EC2 は起動するたびに最新のイメージを取って動く
+4. 見せ終わったら `bash infra/scripts/stop.sh` で止める
+
+### 安全のために
+
+- EC2 と RDS には直接つなげない。EC2 は CloudFront からの通信だけを受け付け、秘密のヘッダーが合わないリクエストは Rails が断る
+- 秘密の値は、Git にも Terraform の記録（state）にも入れない
+- EC2 や GitHub Actions には、必要な操作だけの権限を渡す（最小権限）
+- EC2 の操作は SSM のセッションマネージャーで行い、SSH のポートは開けない
+
+### 料金
+
+止めている間は月 約525円、動かしている間は1時間 約6円です。固定の IP や NAT ゲートウェイなど、止めていてもかかるものを使わないようにしています。
 
 詳しくは [インフラ構成書](docs/infra.md) にあります。
 
