@@ -4,7 +4,7 @@
 
 **公開 URL**: https://d1p8qeh1a8gcvt.cloudfront.net
 
-> 料金を抑えるため、AWS のサーバーはふだん止めていて、見せるときだけ動かしています。また、提出するまでは開ける IP を絞っています。開けないときは、[スクリーンショット](#2-スクリーンショット)で動いている様子をご覧ください。
+> 料金を抑えるため、AWS のサーバーはふだん止めていて、見せるときだけ動かしています。開けないときは、[スクリーンショット](#2-スクリーンショット)で動いている様子をご覧ください。
 
 ## 1. アプリの概要と作った理由
 
@@ -83,7 +83,7 @@ AWS の環境は、すべて Terraform のコード（[infra/](infra/)）で作�
 
 ```mermaid
 flowchart LR
-  U[ブラウザ<br>スマホ・パソコン] -- HTTPS --> CF[CloudFront<br>開ける IP の確認]
+  U[ブラウザ<br>スマホ・パソコン] -- HTTPS --> CF[CloudFront]
 
   subgraph AWS["AWS シドニーリージョン"]
     CF -- "HTTP<br>秘密のヘッダー付き" --> EC2
@@ -107,7 +107,7 @@ flowchart LR
 
 | サービス | 役割 |
 |---|---|
-| CloudFront | HTTPS の入口。画面の部品（JavaScript・CSS）をキャッシュする。提出するまでは、決まった IP だけを通す |
+| CloudFront | HTTPS の入口。画面の部品（JavaScript・CSS）をキャッシュする |
 | EC2 | Docker で Rails を動かす。API と、書き出した画面のファイルの両方を配る |
 | RDS | MySQL 8.4。インターネットにはつながず、EC2 からだけ使える |
 | ECR | アプリのイメージの置き場。最新の5つだけを残す |
