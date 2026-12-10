@@ -1,13 +1,15 @@
-// README 用のスクリーンショットを docs/images に撮る（開発用の環境で使う）
+// README 用のスクリーンショットを docs/images に撮る
 // 見本のデータは、新しく作るユーザーに入れる。同じユーザー名ではもう作れないので、撮り直すときは名前を変える
 //
-// 使い方（サーバーと画面を起動しておく。frontend で）:
+// 使い方（frontend で）:
 //   npm install --no-save playwright-core
 //   node scripts/readme-screenshots.mjs sample_user
+// 撮る先は、環境変数 BASE_URL で変えられる（省くと開発用の http://localhost:5173）。
+// README の画像は本番で撮る（インフラ構成書 3.3）: BASE_URL=https://xxxx.cloudfront.net node scripts/readme-screenshots.mjs sample_user
 // Chrome の場所が違うときは、環境変数 CHROME_PATH で指定する
 import { chromium } from 'playwright-core'
 
-const BASE = 'http://localhost:5173'
+const BASE = process.env.BASE_URL ?? 'http://localhost:5173'
 const OUT = new URL('../../docs/images', import.meta.url).pathname
 const USER = { username: process.argv[2] ?? 'sample_user', password: 'password123' }
 const CHROME_PATH = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
