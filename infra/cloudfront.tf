@@ -1,6 +1,6 @@
 # CloudFront（インフラ構成書 7章）
 
-# 決まった IP のブラウザだけを通す（提出するまで）。allowed_ips が空なら、この関数は使わない
+# 決まった IP のブラウザだけを通す（提出までは使っていた）。allowed_ips が空なら、この関数は使わない
 resource "aws_cloudfront_function" "allow_ips" {
   count = length(var.allowed_ips) > 0 ? 1 : 0
 
@@ -11,6 +11,12 @@ resource "aws_cloudfront_function" "allow_ips" {
   code = templatefile("${path.module}/templates/allow-ips.js.tftpl", {
     allowed_ips = jsonencode(var.allowed_ips)
   })
+
+  # 関数を消すときは、先に CloudFront の設定から外してから消す。
+  # これがないと関数を先に消そうとして、「使われている」と断られる（FunctionInUse）
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # AWS が用意している設定（キャッシュしない・Host 以外をすべて送り先に送る）
