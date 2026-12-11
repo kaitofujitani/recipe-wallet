@@ -6,3 +6,7 @@ allowed_ips = ["203.0.113.10"]
 
 # 料金が予算を超えそう・超えたときに知らせるメールアドレス
 budget_email = "you@example.com"
+
+# RDS を消す・戻すとき（インフラ構成書 6.1）。ふだんは書かなくてよい
+# db_enabled          = false                  # 消しているあいだ
+# db_restore_snapshot = "recipe-wallet-final"  # 戻すとき（db_enabled = true と一緒に）

@@ -14,6 +14,12 @@ DB_ID=$(output rds_identifier)
 DISTRIBUTION_ID=$(output cloudfront_distribution_id)
 URL=$(output url)
 
+# RDS を消しているあいだは、先に戻す（インフラ構成書 6.1）。データがないとアプリが動かないため
+if [ -z "$DB_ID" ]; then
+  echo "RDS を消しているので起動できない。インフラ構成書 6.1 の手順で RDS を戻してから、もう一度実行する" >&2
+  exit 1
+fi
+
 # 1. RDS を起動し、使えるようになるまで待つ（アプリが起動するときにテーブルを用意するため、先に起動する）
 status=$(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$DB_ID" --query 'DBInstances[0].DBInstanceStatus' --output text)
 if [ "$status" = "stopped" ]; then

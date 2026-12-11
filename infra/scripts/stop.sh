@@ -14,12 +14,16 @@ DB_ID=$(output rds_identifier)
 echo "EC2 を止める"
 aws ec2 stop-instances --region "$REGION" --instance-ids "$INSTANCE_ID" >/dev/null
 
-status=$(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$DB_ID" --query 'DBInstances[0].DBInstanceStatus' --output text)
-if [ "$status" = "available" ]; then
-  echo "RDS を止める"
-  aws rds stop-db-instance --region "$REGION" --db-instance-identifier "$DB_ID" >/dev/null
+if [ -z "$DB_ID" ]; then
+  echo "RDS は消してあるので、止めるものはない"
 else
-  echo "RDS は止められる状態ではない（今: $status）"
+  status=$(aws rds describe-db-instances --region "$REGION" --db-instance-identifier "$DB_ID" --query 'DBInstances[0].DBInstanceStatus' --output text)
+  if [ "$status" = "available" ]; then
+    echo "RDS を止める"
+    aws rds stop-db-instance --region "$REGION" --db-instance-identifier "$DB_ID" >/dev/null
+  else
+    echo "RDS は止められる状態ではない（今: $status）"
+  fi
 fi
 
 aws ec2 wait instance-stopped --region "$REGION" --instance-ids "$INSTANCE_ID"

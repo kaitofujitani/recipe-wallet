@@ -43,6 +43,8 @@ resource "aws_db_parameter_group" "main" {
 }
 
 resource "aws_db_instance" "main" {
+  count = var.db_enabled ? 1 : 0
+
   identifier     = local.name
   engine         = "mysql"
   engine_version = "8.4"
@@ -74,8 +76,22 @@ resource "aws_db_instance" "main" {
 
   auto_minor_version_upgrade = true
 
-  # 間違えて消さないようにする。消すときは、最後のスナップショットを残す
-  deletion_protection       = true
+  # 間違えて消さないようにする。消すときは、最後のスナップショットを残す（6.1）
+  deletion_protection       = var.db_deletion_protection
   skip_final_snapshot       = false
   final_snapshot_identifier = "${local.name}-final"
+
+  # 戻すときは、このスナップショットのデータから作る。同じ名前（identifier）で作るので、接続先のアドレスも前と同じになる
+  snapshot_identifier = var.db_restore_snapshot
+
+  lifecycle {
+    # 戻したあとに db_restore_snapshot を null に戻しても、RDS を作り直さない
+    ignore_changes = [snapshot_identifier]
+  }
+}
+
+# count を付ける前に作った RDS を、作り直さずに main[0] として扱う
+moved {
+  from = aws_db_instance.main
+  to   = aws_db_instance.main[0]
 }

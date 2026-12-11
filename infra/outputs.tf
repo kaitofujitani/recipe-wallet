@@ -13,12 +13,13 @@ output "ec2_instance_id" {
   value = aws_instance.app.id
 }
 
+# RDS を消しているあいだ（db_enabled = false）は空の文字列
 output "rds_identifier" {
-  value = aws_db_instance.main.identifier
+  value = try(aws_db_instance.main[0].identifier, "")
 }
 
 output "rds_address" {
-  value = aws_db_instance.main.address
+  value = try(aws_db_instance.main[0].address, "")
 }
 
 output "ecr_repository_url" {
