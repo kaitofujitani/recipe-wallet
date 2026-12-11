@@ -15,3 +15,24 @@ variable "budget_usd" {
   type        = number
   default     = 20
 }
+
+# ---- RDS を消す・戻す（インフラ構成書 6.1）----
+# しばらく見せないときは、最後のスナップショットを残して RDS を消し、ストレージの料金（月 約410円）をなくす
+
+variable "db_enabled" {
+  description = "RDS を作るかどうか。false にすると、最後のスナップショット（recipe-wallet-final）を残して RDS を消す"
+  type        = bool
+  default     = true
+}
+
+variable "db_deletion_protection" {
+  description = "RDS の削除の保護。消す前に、RDS を起動した状態で false にして一度 apply する（止まっている RDS は設定を変えられない）"
+  type        = bool
+  default     = true
+}
+
+variable "db_restore_snapshot" {
+  description = "RDS を戻すときに使うスナップショットの名前（例: recipe-wallet-final）。null なら空の RDS を作る"
+  type        = string
+  default     = null
+}

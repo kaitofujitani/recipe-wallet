@@ -19,18 +19,19 @@ resource "aws_iam_role_policy" "scheduler" {
   role = aws_iam_role.scheduler.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [
-      {
+    # RDS を消しているあいだは、RDS を止める権限を外す
+    Statement = concat(
+      [{
         Effect   = "Allow"
         Action   = "ec2:StopInstances"
         Resource = aws_instance.app.arn
-      },
-      {
+      }],
+      [for db in aws_db_instance.main : {
         Effect   = "Allow"
         Action   = "rds:StopDBInstance"
-        Resource = aws_db_instance.main.arn
-      },
-    ]
+        Resource = db.arn
+      }],
+    )
   })
 }
 
@@ -56,6 +57,8 @@ resource "aws_scheduler_schedule" "stop_ec2" {
 }
 
 resource "aws_scheduler_schedule" "stop_rds" {
+  count = var.db_enabled ? 1 : 0
+
   name                         = "${local.name}-stop-rds"
   schedule_expression          = "cron(0 2 * * ? *)"
   schedule_expression_timezone = "Asia/Tokyo"
@@ -67,7 +70,7 @@ resource "aws_scheduler_schedule" "stop_rds" {
   target {
     arn      = "arn:aws:scheduler:::aws-sdk:rds:stopDBInstance"
     role_arn = aws_iam_role.scheduler.arn
-    input    = jsonencode({ DbInstanceIdentifier = aws_db_instance.main.identifier })
+    input    = jsonencode({ DbInstanceIdentifier = aws_db_instance.main[0].identifier })
 
     retry_policy {
       maximum_retry_attempts = 0
@@ -114,4 +117,10 @@ resource "aws_budgets_budget" "monthly" {
     notification_type          = "FORECASTED"
     subscriber_email_addresses = [var.budget_email]
   }
+}
+
+# count を付ける前に作った仕組みを、作り直さずに stop_rds[0] として扱う
+moved {
+  from = aws_scheduler_schedule.stop_rds
+  to   = aws_scheduler_schedule.stop_rds[0]
 }

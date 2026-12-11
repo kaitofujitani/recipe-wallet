@@ -138,8 +138,8 @@ resource "aws_instance" "app" {
     region     = local.region
     registry   = split("/", aws_ecr_repository.app.repository_url)[0]
     image      = "${aws_ecr_repository.app.repository_url}:latest"
-    db_host    = aws_db_instance.main.address
-    db_name    = aws_db_instance.main.db_name
+    db_host    = try(aws_db_instance.main[0].address, "") # RDS を消しているあいだは空（EC2 には反映しない）
+    db_name    = "recipewallet"
     log_group  = aws_cloudwatch_log_group.app.name
     param_path = "/${local.name}"
   })
@@ -147,7 +147,9 @@ resource "aws_instance" "app" {
   tags = { Name = local.name }
 
   lifecycle {
-    # 新しい AMI が出るたびに EC2 を作り直さない
-    ignore_changes = [ami]
+    # 新しい AMI が出るたびに EC2 を作り直さない。
+    # user_data は最初に起動したときに一度だけ動くので、あとから変わっても今の EC2 には効かない。
+    # RDS を消す・戻すとき（6.1）に、EC2 の設定が書き換わらないようにする
+    ignore_changes = [ami, user_data]
   }
 }

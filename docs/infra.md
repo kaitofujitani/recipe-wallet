@@ -13,6 +13,7 @@
 |---|---|---|
 | 0.1 | 2026-12-06 | 最初の下書き |
 | 0.2 | 2026-12-06 | 構成のコードを Terraform に決めた。AWS のアカウントの状態を確かめ、リージョンをシドニーに変えた（東京が使えないため）。料金の目安をシドニーの料金表で確かめ、クレジットのことを加えた（10章） |
+| 1.0 | 2026-12-11 | しばらく見せないときに、最後のスナップショットを残して RDS を消し、あとで戻せるようにした（3.1・6.1・10.1） |
 | 0.9 | 2026-12-10 | 提出に向けて、開ける IP の確認を外し、誰でも開けるようにした（1章・7章） |
 | 0.8 | 2026-12-08 | GitHub の immutable subject に合わせて、OIDC の条件を直した（9.1） |
 | 0.7 | 2026-12-07 | main の CI が通ったら、GitHub Actions がイメージを ECR に置くようにした（9.1） |
@@ -81,6 +82,7 @@ flowchart LR
 - EC2 と RDS は止めておく。止めている間にかかるのは、ディスクなどの保存の料金だけ（10章）
 - 止め忘れを防ぐため、**毎晩 2時に EC2 と RDS を自動で止める**（EventBridge Scheduler。すでに止まっていれば何もしない）
 - RDS は、止めてから7日たつと AWS が自動で起動し直す。毎晩止める仕組みで、起動し直してもその晩に止まる
+- 1か月以上見せないときは、最後のスナップショットを残して RDS を消す（6.1）。止めていてもかかる料金が、月 約525円から約120円になる
 
 ### 3.2 見せるとき
 `infra/scripts/start.sh` を実行する。次のことを順に行う（10〜15分ほどかかる）。
@@ -160,11 +162,45 @@ CloudFront の IP の一覧は、ほかの人の CloudFront とも同じもの�
 | ストレージ | 20GB（gp3）、暗号化する | MySQL で選べるいちばん小さい大きさ |
 | 外からの接続 | しない（パブリックアクセスを無効にする） | EC2 からだけつなぐ |
 | 自動バックアップ | 7日分を残す | 要件定義書 P-02。バックアップの保存は、データベースの大きさまでは料金がかからない |
-| 削除の保護 | 有効にする | 間違えて消さないようにする |
+| 削除の保護 | 有効にする（消すときだけ外す。6.1） | 間違えて消さないようにする |
 | パラメータ | 文字コードを `utf8mb4`、照合順序を `utf8mb4_ja_0900_as_cs`、タイムゾーンを UTC にする | [データベース設計書](database.md) 1章 |
 | 管理者のパスワード | Terraform がその場で作り（`ephemeral`）、RDS と Parameter Store に write-only の項目で渡す | 人がパスワードを見たり、Terraform の state に残ったりしない。Secrets Manager（月 約60円）を使わずに済む |
 
 - アプリは管理者ではなく、アプリ用のユーザー（`recipewallet` のデータベースの中だけの権限）でつなぐ。アプリ用のユーザーは、最初に一度だけ `infra/scripts/create-db-user.sh` で作る（EC2 の中で動き、管理者のパスワードは EC2 が Parameter Store から読む）
+
+### 6.1 RDS を消す・戻す
+しばらく見せないときは、最後のスナップショットを残して RDS を消す。RDS のストレージの料金（月 約410円）がなくなり、かかるのはスナップショットの料金（使っているデータの分だけ。数円〜十数円）になる。切り替えは Terraform の変数で行う。
+
+| 変数 | 既定値 | 内容 |
+|---|---|---|
+| `db_enabled` | `true` | RDS を作るかどうか。`false` にすると、RDS と、RDS を毎晩止める仕組みを消す |
+| `db_deletion_protection` | `true` | 削除の保護。消す前にだけ `false` にする |
+| `db_restore_snapshot` | `null` | 戻すときに使うスナップショットの名前 |
+
+- EC2 は消さない。EC2 の user_data（RDS の接続先を含む）は最初に起動したときに一度だけ動くので、Terraform では変更を見ない（`ignore_changes`）。RDS を同じ名前で戻すと、接続先のアドレスも前と同じになるので、EC2 はそのまま使える
+- RDS を消しているあいだ、`start.sh` は「先に RDS を戻す」と出して止まる。`stop.sh` は EC2 だけを止める
+
+**消す**（20〜30分ほど）
+
+1. RDS を起動する。止まっている RDS は設定を変えられないため
+   `aws rds start-db-instance --region ap-southeast-2 --db-instance-identifier recipe-wallet` のあと、`aws rds wait db-instance-available --region ap-southeast-2 --db-instance-identifier recipe-wallet`
+2. 削除の保護を外す: `terraform -chdir=infra apply -var db_deletion_protection=false`（変わるのは RDS の削除の保護だけ）
+3. RDS を消す: `terraform -chdir=infra apply -var db_enabled=false`。消すときに、最後のスナップショット `recipe-wallet-final` が自動で作られる。plan で、消えるのが RDS と `stop_rds` だけで、EC2 が変わらないことを確かめてから実行する
+4. `infra/terraform.tfvars` に `db_enabled = false` を書く（次に apply したときに、空の RDS が作られないようにするため）
+5. スナップショットができたか確かめる: `aws rds describe-db-snapshots --region ap-southeast-2 --db-snapshot-identifier recipe-wallet-final`
+
+- 自動バックアップ（7日分）は RDS と一緒に消える。残るのは `recipe-wallet-final` だけ
+- `recipe-wallet-final` がすでにあると、3 が失敗する。2回目に消すときは、前のスナップショットを消すか、名前を変えておく
+
+**戻す**（15〜30分ほど）
+
+1. `infra/terraform.tfvars` を `db_enabled = true` と `db_restore_snapshot = "recipe-wallet-final"` にする
+2. `terraform -chdir=infra plan` で、作られるのが RDS と `stop_rds` だけなのを確かめてから `apply` する
+3. 見せるときは、いつもどおり `bash infra/scripts/start.sh`（3.2）
+4. 戻せたら、`db_restore_snapshot` は消してよい（`ignore_changes` で、RDS は作り直されない）。`recipe-wallet-final` は、また消すときの前に消しておく
+
+- アプリ用のユーザーとデータはスナップショットに入っているので、`create-db-user.sh` をやり直す必要はない
+- 戻した RDS の管理者のパスワードが、Parameter Store の `db-admin-password` と合わなくなることがある（アプリは管理者を使わないので、動きには関係ない）。管理者のパスワードが必要になったら、`rds.tf` の `password_wo_version` と `value_wo_version` を同じ数だけ上げて apply し、両方を新しいパスワードにそろえる
 
 ---
 
@@ -250,7 +286,7 @@ flowchart LR
 | ECR・CloudWatch Logs・Parameter Store・CloudFront・Budgets・Scheduler | ほぼ 0円（無料の範囲） |
 | **合計** | **約 525円** |
 
-- いちばん大きいのは RDS のストレージ。見せる回数が減ったら、最後のスナップショットを残して RDS を消すと、月 約410円減らせる（10.4）
+- いちばん大きいのは RDS のストレージ。見せる回数が減ったら、最後のスナップショットを残して RDS を消すと、月 約410円減らせる（6.1）。消しているあいだは、EC2 のディスクとスナップショットだけで、月 約120円になる
 
 ### 10.2 動かしている間にかかる分（1時間）
 
