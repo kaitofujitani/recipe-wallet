@@ -69,13 +69,64 @@ AWS の本番の環境（公開 URL）で、スマホの幅（375px）で撮っ�
 
 | 部分 | 使ったもの | 選んだ理由 |
 |---|---|---|
-| 画面 | Nuxt 4（Vue・Vite・TypeScript）、SPA として書き出す | React とは違う書き方を経験したかったからです。Vue は日本の会社でもよく使われていて、Nuxt ならページの URL や共通の枠を決まった形で書けます。SPA として書き出せば画面用のサーバーがいらず、公開の費用も増えません |
-| サーバー | Ruby 4.0・Ruby on Rails 8.1（API モード） | Spring Boot と考え方の違うフレームワークを経験したかったからです。日本の Web 系の会社でよく使われていて、決まりに沿って書けば少ないコードで API を作れます。使うメモリも少なく、小さな EC2 でも動かしやすいです |
+| 画面 | Nuxt 4.7（Vue 3.5・Vite 8.4・TypeScript 6.0）、SPA として書き出す | React とは違う書き方を経験したかったからです。Vue は日本の会社でもよく使われていて、Nuxt ならページの URL や共通の枠を決まった形で書けます。SPA として書き出せば画面用のサーバーがいらず、公開の費用も増えません |
+| サーバー | Ruby 4.0.10・Ruby on Rails 8.1.4（API モード） | Spring Boot と考え方の違うフレームワークを経験したかったからです。日本の Web 系の会社でよく使われていて、決まりに沿って書けば少ないコードで API を作れます。使うメモリも少なく、小さな EC2 でも動かしやすいです |
 | データベース | MySQL 8.4（AWS RDS） | 日本の Web サービスで広く使われていて、調べたときに情報が見つけやすいからです。AWS の RDS でもそのまま使えます |
-| 公開 | AWS（CloudFront・EC2・RDS）、Docker、Terraform | 実際の仕事に近い形で公開したかったからです。Docker で手元と同じ環境を動かし、Terraform で AWS の設定をコードに残して、何度でも同じ環境を作れるようにしました |
-| テスト・チェック | Vitest、RSpec、ESLint、RuboCop、Brakeman、GitHub Actions | 機能を足すたびに、前の機能が壊れていないかを自動で確かめるためです。PR を出すと GitHub Actions がテストとチェックを動かし、通ったものだけをマージしました |
+| 公開 | AWS（CloudFront・EC2・RDS）、Docker、Terraform 1.17 | 実際の仕事に近い形で公開したかったからです。Docker で手元と同じ環境を動かし、Terraform で AWS の設定をコードに残して、何度でも同じ環境を作れるようにしました |
+| テスト・チェック | Vitest 5.1、RSpec（rspec-rails 8.1）、ESLint 10.16、RuboCop 1.93、Brakeman 8.1、GitHub Actions | 機能を足すたびに、前の機能が壊れていないかを自動で確かめるためです。PR を出すと GitHub Actions がテストとチェックを動かし、通ったものだけをマージしました |
 
 詳しい比較は [要件定義書 8.2](docs/requirements.md) にあります。
+
+### 主なライブラリと版
+
+版は、実際に入っているもの（`frontend/package-lock.json`・`backend/Gemfile.lock`・`infra/.terraform.lock.hcl`）に合わせています。
+
+**画面（frontend/）**
+
+| ライブラリ | 版 | 使いみち |
+|---|---|---|
+| Node.js | 24 | 画面のビルド（CI と本番のイメージ） |
+| Nuxt | 4.7.1 | 画面のフレームワーク |
+| Vue | 3.5.47 | 画面の部品 |
+| Vue Router | 5.6.1 | ページの切り替え |
+| Vite | 8.4.1 | 開発用サーバーとビルド（Nuxt に含まれる） |
+| TypeScript | 6.0.3 | 型のチェック |
+| vue-tsc | 3.4.0 | Vue のファイルの型のチェック |
+| Chart.js | 4.6.3 | 月ごとの食費のグラフ |
+| vue-chartjs | 5.3.7 | Chart.js を Vue で使う |
+| Vitest | 5.1.2 | テスト |
+| @nuxt/test-utils | 4.4.0 | Nuxt の画面のテスト |
+| @vue/test-utils | 2.6.0 | 部品のテスト |
+| happy-dom | 21.0.4 | テストで使うブラウザの代わり |
+| ESLint | 10.16.0 | コードのチェック |
+| @nuxt/eslint | 1.17.0 | Nuxt 向けの ESLint の設定 |
+
+**サーバー（backend/）**
+
+| ライブラリ | 版 | 使いみち |
+|---|---|---|
+| Ruby | 4.0.10 | 言語 |
+| Ruby on Rails | 8.1.4.1 | サーバーのフレームワーク |
+| Puma | 8.1.4 | Rails を動かす Web サーバー |
+| Thruster | 0.1.28 | Puma の前に置き、画面のファイルを圧縮して配る |
+| trilogy | 2.13.3 | MySQL につなぐ |
+| Jbuilder | 2.15.1 | API の JSON を作る |
+| bcrypt | 3.1.22 | パスワードをハッシュにして保存する |
+| RSpec（rspec-rails） | 8.1.0 | テスト |
+| factory_bot_rails | 6.5.1 | テストのデータを作る |
+| RuboCop | 1.93.0 | コードのチェック（設定は rubocop-rails-omakase 1.1.0） |
+| Brakeman | 8.1.1 | セキュリティのチェック |
+| bundler-audit | 0.9.3 | 使っている gem に知られた脆弱性がないかのチェック |
+
+**データベース・公開**
+
+| もの | 版 |
+|---|---|
+| MySQL | 8.4（手元は Docker の `mysql:8.4`、本番は RDS） |
+| Terraform | 1.17.3（1.11 以上が必要） |
+| Terraform の AWS プロバイダー | 6.75.0 |
+| Terraform の random プロバイダー | 3.9.1 |
+| 本番のイメージ | `node:24-slim` で画面をビルドし、`ruby:4.0.10-slim` で動かす |
 
 ## 4. 構成図
 
